@@ -7,6 +7,7 @@ export class ProviderError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -15,7 +16,11 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
 export async function request<T>(
   method: Method,
   url: string,
-  { token, body }: { token: string; body?: unknown },
+  {
+    token,
+    body,
+    onHeaders,
+  }: { token: string; body?: unknown; onHeaders?: (headers: Headers) => void },
 ): Promise<T> {
   const hub = url.startsWith("https://api.github.com/");
   if (!hub && !url.startsWith("https://gitlab.com/api/v4/"))
@@ -68,18 +73,23 @@ export async function request<T>(
       404,
       "Repository or resource not found, or your token cannot see this private repository. Check the path and access.",
     );
-  if (r.status === 413)
-    throw Error(
-      "Provider rejected the request size. Select fewer files and review again.",
-    );
   if (r.ok && method === "HEAD") return h as T;
   if (r.status === 204) return undefined as T;
   const json = (await r.json().catch(() => null)) as {
-    errors?: { message?: string }[];
+    errors?: (string | { message?: string; type?: string })[];
     message?: unknown;
   } | null;
   if (!r.ok || !json || json.errors?.length) {
-    const raw = json?.errors?.[0]?.message || json?.message;
+    const first = json?.errors?.[0];
+    const raw =
+      (typeof first === "string" ? first : first?.message) || json?.message;
+    if (
+      r.status === 413 &&
+      (typeof raw !== "string" || !/payload cannot be larger than/i.test(raw))
+    )
+      throw Error(
+        "Provider rejected the request size. Select fewer files and review again.",
+      );
     if (
       typeof raw === "string" &&
       /secondary rate limit|rate limit exceeded/i.test(raw)
@@ -97,8 +107,10 @@ export async function request<T>(
         (method === "GET"
           ? " Check access and try again."
           : " Fetch origin before retrying."),
+      typeof first === "object" ? first?.type : undefined,
     );
   }
+  onHeaders?.(h);
   return json as T;
 }
 export function validateRepo(repo: string, hub: boolean) {
@@ -109,4 +121,18 @@ export function validateRepo(repo: string, hub: boolean) {
     parts.some((p) => !/^[-\w.]+$/.test(p) || /^\.+$/.test(p))
   )
     throw Error("Enter a valid repository path.");
+}
+
+// Some hosts suppress pagination headers; only then infer from a full page.
+export async function paged<T>(url: string, token: string, size = 100) {
+  let more: boolean | undefined;
+  const entries = await request<T[]>("GET", url, {
+    token,
+    onHeaders(headers) {
+      if (headers.has("x-next-page")) more = !!headers.get("x-next-page");
+      else if (headers.has("link"))
+        more = /rel="next"/.test(headers.get("link")!);
+    },
+  });
+  return { entries, hasMore: more ?? entries.length === size };
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getProvider, services } from "../../providers";
+import { getProvider, services, defaultService } from "../../providers";
 import type { Account } from "../../core/types";
 import type { GitProvider } from "../../providers/types";
 type Kind = keyof typeof services;
@@ -19,7 +19,7 @@ export function Connect({
   resume: boolean;
 }) {
   const [kind, setKind] = useState<Kind>(
-      initial.kind === "demo" ? "github" : initial.kind,
+      initial.kind === "demo" ? defaultService : initial.kind,
     ),
     [repo, setRepo] = useState(initial.kind === "demo" ? "" : initial.repo),
     [token, setToken] = useState(""),

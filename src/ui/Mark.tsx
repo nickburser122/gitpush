@@ -14,7 +14,7 @@ export function Mark() {
         height="32"
         rx="7"
         transform="rotate(45 20 20)"
-        fill="#54ebbe"
+        fill="currentColor"
       />
       <path
         d="M17 32V10m-6 6 6-6 6 6m-6 11 10-6"

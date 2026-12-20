@@ -31,6 +31,7 @@ export interface GitProvider {
     title: string,
     body: string,
     empty: boolean,
+    repo: string,
   ): FileChange[][];
 }
 export const pageOf = <T>(entries: T[], size = 100) => ({

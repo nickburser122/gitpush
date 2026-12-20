@@ -22,6 +22,7 @@ export const services = {
     url: "https://gitlab.com/-/user_settings/personal_access_tokens?name=Gitpush&scopes=api",
   },
 };
+export const defaultService = "github" as const;
 export const service = (kind: Account["kind"]) =>
   services[kind === "demo" ? "github" : kind];
 export function getProvider(kind: Account["kind"], token: string) {

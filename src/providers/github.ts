@@ -1,5 +1,5 @@
-import type { ChangeSet } from "../core/types";
-import { request, ProviderError, validateRepo } from "./http";
+import type { ChangeSet, FileChange } from "../core/types";
+import { request, paged, ProviderError, validateRepo } from "./http";
 import {
   HeadMoved,
   indexTree,
@@ -43,7 +43,58 @@ export function githubInput(repo: string, branch: string, s: ChangeSet) {
     },
   };
 }
+function mutation(repo: string, branch: string, s: ChangeSet) {
+  return {
+    query:
+      "mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid url}}}",
+    variables: { input: githubInput(repo, branch, s) },
+  };
+}
+
+// Account for the exact JSON envelope, UTF-8 paths and commas within each array.
+// Base64 is unescaped ASCII, so measuring it needs no duplicate strings.
+function plan(
+  files: FileChange[],
+  repo: string,
+  branch: string,
+  title: string,
+  body: string,
+  limit: number,
+) {
+  const length = (value: unknown) =>
+    new TextEncoder().encode(JSON.stringify(value)).length;
+  const fixed = length(
+    mutation(repo, branch, {
+      expectedHead: "0".repeat(40),
+      title,
+      body,
+      upserts: [],
+      deletions: [],
+      bases: new Map(),
+    }),
+  );
+  const groups: FileChange[][] = [[]];
+  let size = fixed;
+  const seen = new Set<boolean>();
+  for (const file of files) {
+    const { path, after } = file;
+    const deletion = after === null;
+    const bytes = deletion
+      ? length({ path })
+      : length({ path, contents: "" }) + after.length;
+    if (size > fixed && size + bytes + Number(seen.has(deletion)) > limit) {
+      groups.push([]);
+      seen.clear();
+      size = fixed;
+    }
+    size += bytes + Number(seen.has(deletion));
+    seen.add(deletion);
+    groups[groups.length - 1].push(file);
+  }
+  return groups;
+}
 export function github(token: string): GitProvider {
+  let reportedLimit = 0;
   const get = <T>(url: string) => request<T>("GET", url, { token });
   async function treeAt(repo: string, sha: string, recursive = false) {
     return get<{ tree: Node[]; truncated: boolean }>(
@@ -52,40 +103,41 @@ export function github(token: string): GitProvider {
   }
   return {
     async listRepos(page) {
-      return pageOf(
-        (
-          await get<Meta[]>(
-            `https://api.github.com/user/repos?sort=updated&per_page=100&page=${page}`,
-          )
-        ).map(meta),
+      const { entries, hasMore } = await paged<Meta>(
+        `https://api.github.com/user/repos?sort=updated&per_page=100&page=${page}`,
+        token,
       );
+      return { entries: entries.map(meta), hasMore };
     },
     async repoInfo(repo) {
       return meta(await get<Meta>(root(repo)));
     },
     async branches(repo, page, query = "") {
-      const rows = await get<{ name: string }[]>(
+      const { entries, hasMore } = await paged<{ name: string }>(
         root(repo) + `/branches?per_page=100&page=${page}`,
+        token,
       );
       return {
-        entries: rows.map((b) => b.name).filter((n) => n.includes(query)),
-        hasMore: rows.length === 100,
+        entries: entries.map((b) => b.name).filter((n) => n.includes(query)),
+        hasMore,
       };
     },
     async commits(repo, branch, page) {
       try {
-        const rows = await get<Commit[]>(
+        const { entries, hasMore } = await paged<Commit>(
           root(repo) + `/commits?sha=${enc(branch)}&per_page=30&page=${page}`,
+          token,
+          30,
         );
-        return pageOf(
-          rows.map(({ sha, commit: c }) => ({
+        return {
+          entries: entries.map(({ sha, commit: c }) => ({
             id: sha,
             message: c.message,
             author: c.author.name,
             date: c.author.date,
           })),
-          30,
-        );
+          hasMore,
+        };
       } catch (e) {
         if (
           e instanceof ProviderError &&
@@ -136,8 +188,10 @@ export function github(token: string): GitProvider {
       return { base64: f.content.replace(/\s/g, ""), sha: f.sha };
     },
     initialLimit: 1,
-    groups(files) {
-      return [files];
+    groups(files, branch, title, body, empty, repo) {
+      return reportedLimit && !empty
+        ? plan(files, repo, branch, title, body, reportedLimit)
+        : [files];
     },
     commitUrl: (repo, id) => `https://github.com/${repo}/commit/${id}`,
     async commit(repo, branch, s) {
@@ -173,18 +227,29 @@ export function github(token: string): GitProvider {
           };
         }>("POST", "https://api.github.com/graphql", {
           token,
-          body: {
-            query:
-              "mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid url}}}",
-            variables: { input: githubInput(repo, branch, s) },
-          },
+          body: mutation(repo, branch, s),
         });
         const c = r.data.createCommitOnBranch.commit;
         return { id: c.oid, url: c.url };
       } catch (e) {
+        if (e instanceof ProviderError) {
+          if (e.code === "STALE_DATA") throw new HeadMoved();
+          const cap =
+            /request payload cannot be larger than (\d+)\s*M(i?)B/i.exec(
+              e.message,
+            );
+          if (cap && Number(cap[1]) > 0) {
+            reportedLimit = Number(cap[1]) * (cap[2] ? 1048576 : 1000000);
+            throw Error(
+              `GitHub rejected this request (${cap[1]} M${cap[2]}B limit). Review again to see the revised commit count.`,
+            );
+          }
+        }
         if (
           e instanceof ProviderError &&
-          /expected.*(?:head|oid|point|commit)|head.*changed/i.test(e.message)
+          /expected.*(?:head|oid|point|commit)|head.*changed|does not match.*(?:branch|ref)|not the head/i.test(
+            e.message,
+          )
         )
           throw new HeadMoved();
         throw e;

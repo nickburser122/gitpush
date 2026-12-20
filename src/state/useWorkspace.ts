@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useReducer, useCallback } from "react";
 import type { Account, Entry, FileChange } from "../core/types";
 import { demo, initialLog, sample } from "../providers/demo";
 type State = {
@@ -18,6 +18,10 @@ export function useWorkspace() {
     excluded: new Set<string>(),
   });
   const { excluded, files } = state;
+  const checked = useCallback(
+    (f: FileChange) => !excluded.has(f.path),
+    [excluded],
+  );
   function select(items: FileChange[], on: boolean) {
     const next = new Set(excluded);
     for (const f of items) {
@@ -29,7 +33,7 @@ export function useWorkspace() {
   return {
     ...state,
     select,
-    checked: (f: FileChange) => !excluded.has(f.path),
+    checked,
     setAcc: (acc: Account) => dispatch({ acc }),
     setFiles: (files: FileChange[], skip = excluded) =>
       dispatch({

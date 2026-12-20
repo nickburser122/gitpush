@@ -1,9 +1,8 @@
 import type { ChangeSet, FileChange } from "../core/types";
-import { request, validateRepo, ProviderError } from "./http";
+import { request, paged, validateRepo, ProviderError } from "./http";
 import {
   HeadMoved,
   indexTree,
-  pageOf,
   pool,
   type GitProvider,
   type Node,
@@ -87,60 +86,56 @@ export function gitlab(token: string): GitProvider {
   ) {
     const all: Node[] = [];
     for (let page = 1; ; page++) {
-      const rows = await get<(Node & { id: string })[]>(
+      const { entries: rows, hasMore } = await paged<Node & { id: string }>(
         base(repo) +
           `/tree?ref=${enc(ref)}&path=${enc(dir)}&recursive=${recursive}&per_page=100&page=${page}`,
+        token,
       );
       all.push(...rows.map((n) => ({ ...n, sha: n.id })));
-      if (rows.length < 100) return all;
+      if (!hasMore || !rows.length) return all;
       if (recursive && page >= 20) return null;
     }
   }
   return {
     async listRepos(page) {
-      return pageOf(
-        (
-          await get<Meta[]>(
-            projects +
-              `?membership=true&order_by=last_activity_at&per_page=100&page=${page}`,
-          )
-        ).map(meta),
+      const { entries, hasMore } = await paged<Meta>(
+        projects +
+          `?membership=true&order_by=last_activity_at&per_page=100&page=${page}`,
+        token,
       );
+      return { entries: entries.map(meta), hasMore };
     },
     async repoInfo(repo) {
       return meta(await get<Meta>(root(repo)));
     },
     async branches(repo, page, query = "") {
-      return pageOf(
-        (
-          await get<{ name: string }[]>(
-            base(repo) +
-              `/branches?per_page=100&page=${page}&search=${enc(query)}`,
-          )
-        ).map((b) => b.name),
+      const { entries, hasMore } = await paged<{ name: string }>(
+        base(repo) + `/branches?per_page=100&page=${page}&search=${enc(query)}`,
+        token,
       );
+      return { entries: entries.map((b) => b.name), hasMore };
     },
     async commits(repo, branch, page) {
-      const rows = await get<
-        {
-          id: string;
-          message: string;
-          author_name: string;
-          committed_date: string;
-        }[]
-      >(
+      const { entries, hasMore } = await paged<{
+        id: string;
+        message: string;
+        author_name: string;
+        committed_date: string;
+      }>(
         base(repo) +
           `/commits?ref_name=${enc(branch)}&per_page=30&page=${page}`,
-      );
-      return pageOf(
-        rows.map((c) => ({
-          id: c.id,
-          message: c.message,
-          date: c.committed_date,
-          author: c.author_name,
-        })),
+        token,
         30,
       );
+      return {
+        entries: entries.map((c) => ({
+          id: c.id,
+          message: c.message,
+          author: c.author_name,
+          date: c.committed_date,
+        })),
+        hasMore,
+      };
     },
     async head(repo, branch) {
       const list = await this.branches(repo, 1);
@@ -200,6 +195,7 @@ export function gitlab(token: string): GitProvider {
           const id = h.get("x-gitlab-last-commit-id");
           if (
             !id ||
+            !h.has("x-gitlab-size") ||
             h.get("x-gitlab-blob-id") !== sha ||
             Number(h.get("x-gitlab-size")) > 2800000
           )

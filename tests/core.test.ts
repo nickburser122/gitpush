@@ -196,3 +196,38 @@ it("maps expiry and retry delays without retrying writes", async () => {
     fetcher.mockRestore();
   }
 });
+
+it("uses directory metadata on a truncated tree without reading files", async () => {
+  const p = demoProvider();
+  const read = vi.spyOn(p, "readFile");
+  vi.spyOn(p, "treeIndex").mockResolvedValue(null);
+  const tree = vi
+    .spyOn(p, "tree")
+    .mockResolvedValueOnce([
+      { path: "src", type: "tree", mode: "040000", sha: "dir" },
+    ])
+    .mockResolvedValueOnce([
+      {
+        path: "src/a",
+        type: "blob",
+        mode: "100644",
+        sha: await blobSha(encode("same")),
+      },
+      { path: "src/b", type: "blob", mode: "100644", sha: "old" },
+    ]);
+  const result = await stage(
+    p,
+    demo.repo,
+    "ref",
+    [
+      { path: "src/a", after: encode("same") },
+      { path: "src/b", after: encode("changed") },
+    ],
+    [],
+  );
+  expect(result.files).toMatchObject([
+    { path: "src/b", pending: true, sha: "old" },
+  ]);
+  expect(tree).toHaveBeenCalledTimes(2);
+  expect(read).not.toHaveBeenCalled();
+});

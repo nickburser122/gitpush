@@ -24,12 +24,13 @@ import { useWorkspace } from "../state/useWorkspace";
 import { stage, payload, type Input } from "../state/staging";
 import { valid } from "../core/paths";
 import { bytes, text } from "../core/base64";
-import type { Account, Entry, FileChange } from "../core/types";
+import type { Account } from "../core/types";
 import { getProvider, service } from "../providers";
 import { demo, initialLog, sample } from "../providers/demo";
 import { Expired } from "../providers/http";
 import { HeadMoved, type GitProvider } from "../providers/types";
 
+import { Confirm, Conflict, type Rebase } from "./dialogs/Confirm";
 import { Dialog } from "./Dialog";
 import { LazyViewer } from "./LazyViewer";
 import { Connect } from "./dialogs/Connect";
@@ -63,12 +64,7 @@ export default function Workspace() {
   const [page, setPage] = useState(1),
     [more, setMore] = useState(false),
     [branchFilter, setBranchFilter] = useState("");
-  const [rebase, setRebase] = useState<{
-    files: FileChange[];
-    entries: Entry[];
-    changed: string[];
-    more: boolean;
-  } | null>(null);
+  const [rebase, setRebase] = useState<Rebase | null>(null);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
   const [history, setHistory] = useState(false),
     [entry, setEntry] = useState(0),
@@ -96,7 +92,7 @@ export default function Workspace() {
     return () => clearTimeout(timer);
   }, [notice]);
   const live = acc.kind !== "demo";
-  const selected = files.filter(checked);
+  const selected = useMemo(() => files.filter(checked), [files, checked]);
   const list = history ? entries[entry]?.changes || [] : files;
   const file = list[current];
   const totals = useStats(files);
@@ -166,7 +162,10 @@ export default function Workspace() {
         return;
       }
       const msg = e instanceof Error ? e.message : "Request failed";
-      if (modal) setError(msg);
+      if (modal === "Commit & push") {
+        open();
+        notify(msg);
+      } else if (modal) setError(msg);
       else notify(msg);
     } finally {
       setBusy("");
@@ -268,6 +267,7 @@ export default function Workspace() {
         throw Error("Use a relative destination folder.");
       const root = prefix.replace(/\/+$/, "");
       for (const f of uploads) {
+        if (f.webkitRelativePath && !valid(f.webkitRelativePath)) continue;
         const name = f.webkitRelativePath
           ? f.webkitRelativePath.split("/").slice(1).join("/")
           : f.name;
@@ -319,8 +319,9 @@ export default function Workspace() {
       files,
       [],
     );
+    const previous = new Map(files.map((f) => [f.path, f.sha]));
     const changed = result.files
-      .filter((f) => files.find((v) => v.path === f.path)?.sha !== f.sha)
+      .filter((f) => previous.get(f.path) !== f.sha)
       .map((f) => f.path);
     const data = {
       files: result.files,
@@ -337,10 +338,9 @@ export default function Workspace() {
     notify("Updated from origin. Review before committing.");
   }
   function apply(data: NonNullable<typeof rebase>, discard = false) {
+    const conflicts = new Set(data.changed);
     setFiles(
-      discard
-        ? data.files.filter((f) => !data.changed.includes(f.path))
-        : data.files,
+      discard ? data.files.filter((f) => !conflicts.has(f.path)) : data.files,
     );
     setEntries(data.entries);
     setMore(data.more);
@@ -395,6 +395,7 @@ export default function Workspace() {
       title.trim(),
       body,
       !entries.length,
+      acc.repo,
     );
   }
   function push() {
@@ -403,9 +404,7 @@ export default function Workspace() {
       let log = entries;
       let remaining = files;
       for (const [index, group] of groups.entries()) {
-        const summary =
-          title.trim() +
-          (groups.length > 1 ? ` (${index + 1}/${groups.length})` : "");
+        const summary = title.trim();
         setBusy(`Committing ${index + 1} of ${groups.length}`);
         const { id } = await provider
           .commit(
@@ -472,6 +471,7 @@ export default function Workspace() {
   }
   function editCurrent() {
     if (!file || history) return;
+    if (expired) return open("Sign in");
     if (file.pending && file.after === null)
       return notify("Open the file and wait for the baseline to load.");
     const content = text(file.after === null ? file.before : file.after);
@@ -884,6 +884,7 @@ export default function Workspace() {
               </section>
             ) : file ? (
               <LazyViewer
+                blocked={!!modal || !!busy}
                 provider={provider}
                 repo={acc.repo}
                 expire={expire}
@@ -911,16 +912,8 @@ export default function Workspace() {
                 toggle={setSplit}
                 notify={notify}
                 edit={
-                  !history && text(file.after) !== null
-                    ? () => {
-                        setPath(file.path);
-                        setDraft(
-                          text(
-                            file.after === null ? file.before : file.after,
-                          ) ?? "",
-                        );
-                        open("Edit file");
-                      }
+                  !history && text(file.after ?? file.before) !== null
+                    ? editCurrent
                     : undefined
                 }
                 discard={!history ? () => open("Discard change") : undefined}
@@ -974,43 +967,7 @@ export default function Workspace() {
       {modal && (
         <Dialog title={modal} close={close} busy={!!busy}>
           {modal === "Branch changed" && rebase && (
-            <>
-              <p>
-                Origin moved from {entries[0]?.id.slice(0, 7) ?? "empty"} to{" "}
-                {rebase.entries[0]?.id.slice(0, 7)}. These staged paths changed
-                remotely:
-              </p>
-              <div className="review">
-                {rebase.changed.map((path) => (
-                  <div key={path}>
-                    {path} ·{" "}
-                    {rebase.files
-                      .find((f) => f.path === path)
-                      ?.sha?.slice(0, 7) ?? "deleted"}
-                  </div>
-                ))}
-              </div>
-              <p>
-                Reapply keeps your versions against the new baseline. Review the
-                diffs before pushing. Discard permanently removes only the
-                changes listed here.
-              </p>
-              <button className="primary" onClick={() => apply(rebase)}>
-                Reapply my changes
-              </button>
-              <button
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Permanently discard the listed local changes?",
-                    )
-                  )
-                    apply(rebase, true);
-                }}
-              >
-                Discard conflicting changes
-              </button>
-            </>
+            <Conflict previous={entries[0]?.id} rebase={rebase} apply={apply} />
           )}
           {modal === "Command palette" && (
             <CommandPalette
@@ -1060,7 +1017,7 @@ export default function Workspace() {
             <Review
               acc={acc}
               live={live}
-              title={title}
+              title={title.trim()}
               body={body}
               selected={selected}
               groups={batches()}
@@ -1068,38 +1025,28 @@ export default function Workspace() {
             />
           )}
           {modal === "Discard change" && (
-            <>
-              <p>
-                Remove the pending change to {file.path}? This cannot be undone.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  setFiles(files.filter((f) => f !== file));
-                  setCurrent(0);
-                  setMobile(false);
-                  open();
-                }}
-              >
-                Discard change
-              </button>
-            </>
+            <Confirm
+              action={modal}
+              onConfirm={() => {
+                setFiles(files.filter((f) => f !== file));
+                setCurrent(0);
+                setMobile(false);
+                open();
+              }}
+            >
+              Remove the pending change to {file.path}? This cannot be undone.
+            </Confirm>
           )}
           {(modal === "Reset demo" || modal === "Disconnect") && (
-            <>
-              <p>
-                This will clear your session and restore the sample workspace.
-                Unsaved changes cannot be recovered.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  changeAccount(demo, getProvider("demo", ""));
-                }}
-              >
-                {modal}
-              </button>
-            </>
+            <Confirm
+              action={modal}
+              onConfirm={() =>
+                void changeAccount(demo, getProvider("demo", ""))
+              }
+            >
+              This will clear your session and restore the sample workspace.
+              Unsaved changes cannot be recovered.
+            </Confirm>
           )}
           {modal === "Settings" && (
             <SettingsDialog

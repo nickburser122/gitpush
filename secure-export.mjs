@@ -19,6 +19,13 @@ for (const name of readdirSync("out", { recursive: true }).filter((n) =>
     .headers[0].headers.find((h) => h.key === "Content-Security-Policy")
     .value.replace("'unsafe-inline'", [...hashes].join(" "))
     .replace("; frame-ancestors 'none'", "");
+  if (
+    !html.includes("<head>") ||
+    !hashes.size ||
+    !policy.includes("script-src 'self' 'sha256-")
+  ) {
+    throw new Error(`Cannot secure ${path}: inspect Next bootstrap output.`);
+  }
   writeFileSync(
     path,
     html.replace(
@@ -27,3 +34,16 @@ for (const name of readdirSync("out", { recursive: true }).filter((n) =>
     ),
   );
 }
+
+// Keep the exported favicon in sync with the inline Mark. The checked-in
+// favicon is also available to Next's dev server and metadata conventions.
+const mark = readFileSync("out/index.html", "utf8").match(
+  /class="brand">(<svg[^>]*>.*?<\/svg>)/s,
+)?.[1];
+if (!mark) throw new Error("Gitpush Mark missing from export");
+writeFileSync(
+  "out/icon.svg",
+  mark
+    .replace('width="34" height="34" aria-hidden="true" ', "")
+    .replaceAll("currentColor", "#54ebbe"),
+);

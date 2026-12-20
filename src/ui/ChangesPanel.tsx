@@ -1,4 +1,4 @@
-import { Minus, CloudUpload, Search, Check, X, Upload } from "lucide-react";
+import { Minus, CloudUpload, Search, Check, X } from "lucide-react";
 import { Icon } from "./Icon";
 import type { FileChange } from "@/core/types";
 function Checkbox({

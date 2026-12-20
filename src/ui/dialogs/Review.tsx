@@ -31,6 +31,11 @@ export function Review({
   return (
     <>
       <h3>{title}</h3>
+      {body && (
+        <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {body}
+        </p>
+      )}
       <p>
         {live ? "Push to" : "Simulate a push to"} {acc.repo} ·{" "}
         {acc.branches.length ? "current" : "initial"} branch {acc.branch}.{" "}

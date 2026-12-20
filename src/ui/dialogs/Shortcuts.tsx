@@ -1,5 +1,3 @@
-import { Command } from "lucide-react";
-
 export function Shortcuts({
   commands,
 }: {

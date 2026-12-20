@@ -32,13 +32,11 @@ it("initializes GitHub with a single PUT and no proxy", async () => {
   );
 });
 it("issues one GraphQL write with 105 changes", async () => {
-  const fetcher = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(
-      Response.json({
-        data: { createCommitOnBranch: { commit: { oid: "new", url: "url" } } },
-      }),
-    );
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      data: { createCommitOnBranch: { commit: { oid: "new", url: "url" } } },
+    }),
+  );
   const p = github("fixture");
   await p.commit(repo, branch, {
     ...s,
@@ -108,4 +106,120 @@ it("issues only a single create request for empty GitLab projects", async () => 
     force: false,
     actions: [{ action: "create" }],
   });
+});
+
+it("honors pagination metadata even if pages are not full", async () => {
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json([{ name: "topic" }], {
+        headers: { Link: '<https://api.github.com/example>; rel="next"' },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json([{ name: "one" }], { headers: { "X-Next-Page": "2" } }),
+    )
+    .mockResolvedValueOnce(
+      Response.json(Array(100).fill({ name: "last" }), {
+        headers: { "X-Next-Page": "" },
+      }),
+    );
+  expect((await github("fixture").branches(repo, 1)).hasMore).toBe(true);
+  const p = gitlab("fixture");
+  expect((await p.branches(repo, 1)).hasMore).toBe(true);
+  expect((await p.branches(repo, 2)).hasMore).toBe(false);
+});
+
+it("treats a GraphQL STALE_DATA result as a head move, not a retry", async () => {
+  const f = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      errors: [{ type: "STALE_DATA", message: "Ref no longer current" }],
+    }),
+  );
+  await expect(
+    github("fixture").commit(repo, branch, { ...s, expectedHead: "old" }),
+  ).rejects.toBeInstanceOf(HeadMoved);
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
+it("replans only after an explicit body limit and never retries the write", async () => {
+  const files = ["a", "b", "c"].map((path) => ({
+    path,
+    before: null,
+    after: "a".repeat(490000),
+  }));
+  const f = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json(
+        { message: "The request payload cannot be larger than 1MB" },
+        { status: 413 },
+      ),
+    );
+  const p = github("fixture");
+  const plan = () => p.groups(files, branch, "title", "", false, repo);
+  expect(plan()).toEqual([files]);
+  await expect(
+    p.commit(repo, branch, {
+      ...s,
+      expectedHead: "old",
+      upserts: files.map((file) => ({ path: file.path, base64: file.after })),
+    }),
+  ).rejects.toThrow(/Review again/);
+  expect(plan().map((group) => group.length)).toEqual([2, 1]);
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
+it("does not split large selections below the documented GitLab body limit", () => {
+  const content = "A".repeat(3500000);
+  const files = Array.from({ length: 180 }, (_, i) => ({
+    path: `file${i}`,
+    before: null,
+    after: i % 2 ? content : "",
+  }));
+  const groups = gitlab("fixture").groups(
+    files,
+    branch,
+    "title",
+    "",
+    false,
+    repo,
+  );
+  expect(groups.length).toBe(2);
+  expect(groups[0].length).toBeGreaterThan(100);
+  expect(groups.flat().map((f) => f.path)).toEqual(files.map((f) => f.path));
+});
+
+it("reports the first provider validation error without disclosing credentials", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json(
+      { errors: [{ message: "Invalid fixture" }, { message: "other error" }] },
+      { status: 422 },
+    ),
+  );
+  await expect(github("fixture").repoInfo(repo)).rejects.toThrow(
+    /Invalid \[redacted\]/,
+  );
+});
+
+it("rejects changed GitLab metadata without any write", async () => {
+  const f = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      new Response(null, {
+        headers: {
+          "x-gitlab-last-commit-id": "last",
+          "x-gitlab-size": "42",
+          "x-gitlab-blob-id": "changed",
+        },
+      }),
+    );
+  await expect(
+    gitlab("fixture").commit(repo, branch, {
+      ...s,
+      expectedHead: "old",
+      bases: new Map([["index.ts", "before"]]),
+    }),
+  ).rejects.toThrow(/baseline/);
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(f.mock.calls[0][1]?.method).toBe("HEAD");
 });
