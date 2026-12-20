@@ -8,6 +8,15 @@
     root.dataset.preference = mode;
     root.dataset.theme =
       mode === "system" ? (media.matches ? "dark" : "light") : mode;
+    let icon = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+    if (!icon) {
+      icon = document.createElement("link");
+      icon.rel = "icon";
+      icon.type = "image/svg+xml";
+      icon.setAttribute("sizes", "any");
+      document.head.append(icon);
+    }
+    icon.href = `/mark-${root.dataset.theme}.svg`;
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement("meta");
