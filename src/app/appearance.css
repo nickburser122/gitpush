@@ -204,6 +204,7 @@
   }
 }
 :root[data-theme="light"] .brand svg {
+  --mark-ink: #fff;
   color: var(--accent);
 }
 :root[data-theme="light"] .dropzone:hover {

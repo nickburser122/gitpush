@@ -5,7 +5,7 @@ export function Mark() {
       height="34"
       aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 40 40"
+      viewBox="-1 -1 42 42"
     >
       <rect
         x="4"
@@ -19,12 +19,12 @@ export function Mark() {
       <path
         d="M17 32V10m-6 6 6-6 6 6m-6 11 10-6"
         fill="none"
-        stroke="#09171b"
+        stroke="var(--mark-ink, #09171b)"
         strokeWidth="3.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="27" cy="21" r="3.8" fill="#09171b" />
+      <circle cx="27" cy="21" r="3.8" fill="var(--mark-ink, #09171b)" />
     </svg>
   );
 }

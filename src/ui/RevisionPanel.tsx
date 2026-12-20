@@ -1,3 +1,4 @@
+import { Choice } from "./Choice";
 import { useEffectEvent, useEffect, useState } from "react";
 import { Expired } from "@/providers/http";
 import type { Entry, FileChange } from "@/core/types";
@@ -91,21 +92,16 @@ export function RevisionPanel({
         )}
         {rev && row && (
           <>
-            <select
-              aria-label="Changed files"
-              value={i}
-              onChange={(e) => {
+            <Choice
+              label="Changed files"
+              value={String(i)}
+              change={(key) => {
                 setFile(undefined);
                 setError("");
-                setI(+e.target.value);
+                setI(+key);
               }}
-            >
-              {rev.rows.map((v, j) => (
-                <option key={v.path} value={j}>
-                  {!v.old ? "A" : !v.next ? "D" : "M"} · {v.path}
-                </option>
-              ))}
-            </select>
+              options={rev.rows.map((v, j) => [String(j), `${!v.old ? "A" : !v.next ? "D" : "M"} · ${v.path}`])}
+            />
             <div className="tools">
               <button
                 disabled={!file}

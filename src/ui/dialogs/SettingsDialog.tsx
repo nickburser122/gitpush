@@ -1,3 +1,4 @@
+import { Choice } from "../Choice";
 import { useSyncExternalStore } from "react";
 function subscribe(fn: () => void) {
   window.addEventListener("gitpush-appearance", fn);
@@ -31,20 +32,12 @@ export function SettingsDialog({
     <>
       <label>
         Appearance
-        <select
+        <Choice
+          label="Appearance"
           value={mode}
-          onChange={(event) =>
-            window.dispatchEvent(
-              new CustomEvent("gitpush-appearance", {
-                detail: event.target.value,
-              }),
-            )
-          }
-        >
-          <option value="system">System default</option>
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-        </select>
+          options={[["system", "System default"], ["dark", "Dark"], ["light", "Light"]]}
+          change={(detail) => window.dispatchEvent(new CustomEvent("gitpush-appearance", { detail }))}
+        />
       </label>
       <label>
         Code size · {font}px

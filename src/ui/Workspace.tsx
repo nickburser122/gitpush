@@ -1,4 +1,5 @@
 "use client";
+import { Choice } from "./Choice";
 import { useEffectEvent, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -1391,31 +1392,24 @@ export default function Workspace() {
                 {acc.repo} · {acc.branch} @ {tip?.slice(0, 8) ?? "empty"}
                 {!live && " · Demo only"}
               </p>
-              <datalist id="refs">
-                {acc.branches.map((b) => (
-                  <option key={b}>{b}</option>
-                ))}
-              </datalist>
               <label>
                 {modal === "Compare branches"
                   ? "Head branch"
                   : "New branch name"}
-                <input
-                  list={modal === "Compare branches" ? "refs" : undefined}
-                  value={branchName}
-                  onChange={(e) => setBranchName(e.target.value)}
-                />
+                {modal === "Compare branches" ? (
+                  <Choice editable label="Head branch" value={branchName} change={setBranchName}
+                    options={acc.branches.map((b) => [b, b])} />
+                ) : (
+                  <input autoComplete="off" value={branchName} onChange={(e) => setBranchName(e.target.value)} />
+                )}
               </label>
               {modal !== "New branch" && (
                 <label>
                   {modal === "Compare branches"
                     ? "Base branch"
                     : "Target branch"}
-                  <input
-                    list="refs"
-                    value={target}
-                    onChange={(e) => setTarget(e.target.value)}
-                  />
+                  <Choice editable label={modal === "Compare branches" ? "Base branch" : "Target branch"}
+                    value={target} change={setTarget} options={acc.branches.map((b) => [b, b])} />
                 </label>
               )}
               {modal === "New branch" ? (

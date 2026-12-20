@@ -1,0 +1,53 @@
+.gp-choice {
+  display: block;
+  position: relative;
+  margin-top: 7px;
+  min-width: 0;
+}
+.summary .gp-choice { margin-top: 13px; }
+.gp-choice > svg {
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 8px);
+  color: var(--muted);
+  pointer-events: none;
+}
+.gp-choice > button, .gp-choice > input {
+  margin: 0;
+  padding: 10px 36px 10px 12px;
+  background: var(--bg);
+  color: var(--ink, #f1f1f2);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  width: 100%;
+  justify-content: start;
+}
+.gp-choice > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-choice > [aria-expanded="true"] { border-color: var(--accent); }
+.gp-options {
+  position: fixed;
+  z-index: 9999;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink, #e9e9ec);
+  font-size: 13px;
+  box-shadow: 0 10px 30px #0003;
+}
+.gp-options [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 9px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.gp-options svg { flex-shrink: 0; }
+.gp-options .highlighted { background: var(--hover, #222b35); }
+.gp-options [aria-selected="true"] { color: var(--accent); }
