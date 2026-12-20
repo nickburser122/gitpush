@@ -30,7 +30,7 @@ import {
   ArrowLeft,
   Minus,
 } from "lucide-react";
-import Viewer, { Icon, stats } from "./viewer";
+import Viewer, { Icon, useStats } from "./viewer";
 import {
   sample,
   initialLog,
@@ -122,7 +122,7 @@ export default function Home() {
   const selected = files.filter((f) => f.checked);
   const list = history ? entries[entry]?.changes || [] : files;
   const file = list[current];
-  const totals = useMemo(() => stats(files), [files]);
+  const totals = useStats(files);
   const Provider = acc.lab ? SiGitlab : SiGithub;
   function notify(s: string) {
     setNotice(s);
@@ -160,6 +160,7 @@ export default function Home() {
   }
   async function api(op: string, extra: object = {}, account = acc) {
     const response = await fetch("/api/git", {
+      signal: AbortSignal.timeout(90000),
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -708,10 +709,33 @@ export default function Home() {
       <header inert={!!modal || !!busy}>
         <div className="wide top">
           <div className="brand">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
-              <path d="M2 9 16 2l14 7-14 7zM2 16l4.5-2.3 9.5 4.8 9.5-4.8L30 16l-14 7zM2 23l4.5-2.3 9.5 4.8 9.5-4.8L30 23l-14 7z" />
+            <svg
+              width="34"
+              height="34"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 40 40"
+            >
+              <rect
+                x="4"
+                y="4"
+                width="32"
+                height="32"
+                rx="7"
+                transform="rotate(45 20 20)"
+                fill="#54ebbe"
+              />
+              <path
+                d="M17 32V10m-6 6 6-6 6 6m-6 11 10-6"
+                fill="none"
+                stroke="#09171b"
+                strokeWidth="3.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="27" cy="21" r="3.8" fill="#09171b" />
             </svg>
-            Strata
+            Gitpush
           </div>
           <div className="divider" />
           <div className="relative repo">
@@ -798,6 +822,7 @@ export default function Home() {
           <button
             aria-label="Workspace account"
             className="avatar"
+            title={live ? acc.repo : "Demo workspace"}
             onClick={() => drop("repo")}
           />
         </div>
@@ -1000,8 +1025,12 @@ export default function Home() {
                   className="dropzone"
                   onClick={() => trigger("Upload files")}
                 >
-                  <CloudUpload size={19} />
-                  Drop files or folders <span>or browse</span>
+                  <CloudUpload size={22} />
+                  <div>
+                    Drop files or folders
+                    <br />
+                    <span>or browse files</span>
+                  </div>
                 </button>
                 <div className="composer">
                   <div>
@@ -1113,8 +1142,14 @@ export default function Home() {
           )}
           <div className="grow" />
           <span className="footstats">
-            {files.length} files changed <em>+{totals[0]}</em>
-            <strong>−{totals[1]}</strong>
+            {files.length} files changed{" "}
+            {totals && (
+              <>
+                <em>+{totals[0]}</em>
+                <strong>−{totals[1]}</strong>
+                {totals[2] > 0 && <span>{totals[2]} uncounted</span>}
+              </>
+            )}
           </span>
           <button
             aria-label="Keyboard shortcuts"

@@ -1,11 +1,11 @@
 @import "tailwindcss";
 :root {
   color-scheme: dark;
-  --bg: #0d0e13;
-  --panel: #16171e;
-  --line: #2c2e39;
-  --muted: #999eaf;
-  --accent: #ac94ff;
+  --bg: #0a0d11;
+  --panel: #12171d;
+  --line: #29313b;
+  --muted: #96a1b1;
+  --accent: #54ebbe;
   --mono: "JetBrains Mono Variable", monospace;
 }
 * {
@@ -71,7 +71,7 @@ svg[width="24"] {
   margin: auto;
 }
 header {
-  background: #121319;
+  background: #0e1218;
   border-bottom: 1px solid var(--line);
 }
 .top,
@@ -161,16 +161,11 @@ footer button:hover {
   background: #ffffff09;
 }
 .avatar {
-  height: 32px;
-  width: 32px;
+  height: 34px;
+  width: 34px;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 59% 37%, #ffefb5 0 12%, transparent 13%),
-    linear-gradient(145deg, transparent 53%, #282139 54% 66%, transparent 67%),
-    linear-gradient(38deg, #181729 34%, transparent 35%),
-    linear-gradient(153deg, transparent 55%, #634059 56% 70%, #201d34 71%),
-    linear-gradient(#8866ac, #ff9778 48%, #ffd4a2);
-  border: 1px solid #ffffff30;
+  background: url("/ridge.webp") 79% center / cover;
+  border: 1px solid #ffffff36;
 }
 .workspace,
 .rightpanel,
@@ -225,13 +220,13 @@ nav {
   background: #28292e;
 }
 .chosen b {
-  background: #31294d;
-  color: #bba4ff;
+  background: #163932;
+  color: #64f1c9;
 }
 .secondary,
 .providers button {
-  background: #1d1e27;
-  border: 1px solid #353744;
+  background: #192029;
+  border: 1px solid #313a45;
   padding: 9px 13px;
   font-size: 13px;
   box-shadow: 0 1px 3px #0003;
@@ -286,8 +281,8 @@ aside,
   flex: none;
 }
 .box.checked {
-  background: #8b6afa;
-  border-color: #a38bff;
+  background: #50dfb7;
+  border-color: #63eac2;
   color: #fff;
 }
 .box svg {
@@ -354,11 +349,11 @@ aside,
 }
 .row.focus,
 .entry.focus {
-  background: #292441;
+  background: #16342f;
   box-shadow: inset 3px 0 var(--accent);
 }
 .focus small {
-  color: #b6acd1;
+  color: #9cbbb6;
 }
 .entry {
   display: block;
@@ -399,8 +394,8 @@ input,
 textarea,
 select {
   width: 100%;
-  background: #101117;
-  border: 1px solid #343540;
+  background: #0c1015;
+  border: 1px solid #2c3640;
   border-radius: 7px;
   padding: 11px 12px;
   color: #f1f1f2;
@@ -413,7 +408,7 @@ select {
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: #9680f8;
+  border-color: #55dfba;
 }
 input::placeholder,
 textarea::placeholder {
@@ -427,7 +422,7 @@ textarea::placeholder {
   height: clamp(54px, 8.5vh, 104px);
 }
 .primary {
-  background: #805bef;
+  background: #54e4b9;
   color: #fff;
   padding: 0 13px;
   height: 40px;
@@ -438,7 +433,7 @@ textarea::placeholder {
   margin-top: 3px;
 }
 .primary:hover {
-  background: #9173fa;
+  background: #71efca;
   color: #fff;
 }
 .primary svg {
@@ -453,7 +448,7 @@ kbd {
     sans-serif;
 }
 .viewer {
-  background: #121319;
+  background: #0e1218;
 }
 .filebar {
   background: var(--panel);
@@ -489,7 +484,7 @@ strong {
   color: #ff7e83;
 }
 .switch {
-  background: #101114;
+  background: #0a0e13;
   border: 1px solid var(--line);
   padding: 3px;
   border-radius: 8px;
@@ -508,7 +503,7 @@ strong {
 }
 .switch button.active,
 .providers .active {
-  background: #32333f;
+  background: #29333c;
   color: #f7f7f8;
   box-shadow:
     0 1px 3px #0004,
@@ -526,8 +521,8 @@ strong {
 }
 .hunk {
   padding: 5px 0 5px 113px;
-  color: #ada1d8;
-  background: #1e1e2e;
+  color: #8eaec4;
+  background: #16222e;
   font-size: 12px;
   margin-bottom: 5px;
 }
@@ -547,7 +542,7 @@ strong {
   user-select: none;
 }
 .numbers {
-  color: #6c707c;
+  color: #768394;
   font-size: 0.92em;
   line-height: inherit;
   align-items: baseline;
@@ -571,17 +566,17 @@ strong {
   padding-right: 18px;
 }
 .add {
-  background: #133027;
+  background: #0d2c25;
 }
 .del {
-  background: #381e2a;
+  background: #341b24;
 }
 .add .numbers {
-  background: #164333;
+  background: #124034;
   color: #70aa89;
 }
 .del .numbers {
-  background: #4a2331;
+  background: #49212e;
   color: #c48288;
 }
 .add b {
@@ -617,11 +612,11 @@ strong {
 .token.keyword,
 .token.boolean,
 .token.tag {
-  color: #ca99fa;
+  color: #d4a2ff;
 }
 .token.string,
 .token.attr-value {
-  color: #a8d992;
+  color: #b3e493;
 }
 .token.function,
 .token.class-name {
@@ -727,7 +722,7 @@ p {
   z-index: 6;
   padding: 6px;
   box-shadow: 0 12px 40px #0006;
-  background: #20212b;
+  background: #19202a;
   max-height: 50vh;
   max-width: min(330px, 90vw);
   overflow: auto;
@@ -1038,14 +1033,14 @@ label input {
 }
 
 .brand svg {
-  color: #ab92ff;
+  color: #54ebbe;
 }
 .command {
   height: 30px;
   padding: 0 9px;
   gap: 4px;
-  border: 1px solid #353642;
-  background: #1d1e26;
+  border: 1px solid #303943;
+  background: #171d25;
   color: #c8cad6;
   font-size: 13px;
 }
@@ -1053,20 +1048,12 @@ label input {
 .newfile:hover {
   background: #2c2d38;
 }
-.avatar {
-  background:
-    radial-gradient(circle at 64% 35%, #fff3bf 0 12%, transparent 13%),
-    linear-gradient(135deg, transparent 60%, #393275 61% 70%, #1c1b44 71%),
-    linear-gradient(42deg, #201d42 30%, transparent 31%),
-    linear-gradient(150deg, transparent 54%, #72559a 55% 70%, #453560 71%),
-    linear-gradient(#896ecf, #f198ab 48%, #ffdc9d);
-}
 nav .chosen {
-  color: #b69fff;
+  color: #62eac2;
 }
 .uploadgroup {
   display: flex;
-  background: #805bef;
+  background: #54e4b9;
   border-radius: 8px;
   box-shadow:
     0 2px 5px #0003,
@@ -1088,7 +1075,7 @@ nav .chosen {
   margin-right: 8px;
 }
 .uploadgroup button + button {
-  border-left: 1px solid #ffffff38;
+  border-left: 1px solid #091c1d38;
   padding: 0 9px;
   border-radius: 0 8px 8px 0;
 }
@@ -1117,25 +1104,35 @@ nav .chosen {
   font-weight: 510;
 }
 .dropzone {
-  border: 1px dashed #404152;
-  background: #191a23;
-  margin: 8px 16px 16px;
-  min-height: 48px;
-  font-size: 12.5px;
-  color: #aeb1c1;
-  gap: 6px;
-  font-weight: 430;
+  margin: 6px 16px 16px;
+  flex: none;
+  height: clamp(68px, 9vh, 105px);
+  border: 1px dashed #41736e;
+  border-radius: 9px;
+  background:
+    linear-gradient(90deg, #0b1c28 0%, #0b1c28dd 32%, transparent 68%),
+    url("/ridge.webp") right center / cover;
+  color: #e1eff2;
+  justify-content: start;
+  padding-left: 16px;
+  gap: 11px;
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: left;
 }
-.dropzone svg,
+.dropzone span,
+.dropzone svg {
+  color: var(--accent);
+}
 .dropzone span {
-  color: #b5a1ff;
+  font-size: 12px;
 }
 .dropzone:hover {
-  background: #252138;
-  border-color: #8b73dd;
+  filter: brightness(1.18);
+  border-color: var(--accent);
 }
 .composer .primary {
-  background: linear-gradient(100deg, #7853eb, #8962f4);
+  background: linear-gradient(110deg, #65edc6, #42d8ae);
 }
 .composer .primary:hover {
   filter: brightness(1.11);
@@ -1148,7 +1145,7 @@ nav .chosen {
   font-size: 11px;
 }
 .target {
-  background: #22232d;
+  background: #1b262d;
   padding: 3px 7px;
   border-radius: 5px;
 }
@@ -1157,7 +1154,7 @@ footer .icon {
   gap: 6px;
 }
 footer button:not(.icon) {
-  color: #b29bf9;
+  color: #59dbb6;
 }
 .dragging {
   pointer-events: none;
@@ -1167,9 +1164,9 @@ footer button:not(.icon) {
   justify-content: center;
   gap: 16px;
   font-size: 20px;
-  color: #d1bfff;
-  background: #191331dc;
-  outline: 2px dashed #ac94ff;
+  color: #86fad3;
+  background: #081d1cdc;
+  outline: 2px dashed #54ebbe;
   outline-offset: -16px;
 }
 .review {
@@ -1197,7 +1194,7 @@ footer button:not(.icon) {
 }
 .palette .highlight,
 .palette button:hover {
-  background: #332b50;
+  background: #174039;
 }
 .palette kbd {
   position: static;
@@ -1210,8 +1207,8 @@ footer button:not(.icon) {
 }
 input[type="file"]::file-selector-button {
   margin-right: 10px;
-  background: #332a51;
-  color: #c7b8ff;
+  background: #15362f;
+  color: #87eecf;
   font-weight: 500;
   border-radius: 5px;
   padding: 7px 10px;
@@ -1236,11 +1233,11 @@ input[type="file"]::file-selector-button {
 .hunk button {
   height: 21px;
   width: 21px;
-  color: #a9a2cf;
+  color: #95b6ca;
   border-radius: 4px;
 }
 .hunk button:hover {
-  background: #40365c;
+  background: #25415a;
 }
 .hunk button svg {
   width: 15px;
@@ -1296,8 +1293,160 @@ input[type="file"]::file-selector-button {
     max-width: 26vw;
   }
 }
-@media (max-height: 740px) {
+@media (max-height: 665px) {
   .dropzone {
     display: none;
+  }
+}
+
+.box.checked,
+.primary,
+.primary:hover,
+.uploadgroup,
+.uploadgroup button:hover,
+.composer kbd {
+  color: #06231d;
+}
+.composer kbd {
+  background: #0828200c;
+  border-color: #09261b2b;
+}
+.brand {
+  font-weight: 730;
+}
+.listhead,
+.filebar {
+  background: #151a21;
+}
+.branch .selector svg:first-child,
+.target svg {
+  color: var(--accent);
+}
+.target {
+  color: #c3d0db;
+}
+.list {
+  padding: 8px 0;
+}
+.switch button.active {
+  box-shadow:
+    inset 0 0 0 1px #ffffff0d,
+    0 1px 3px #0004;
+}
+.row button + button span {
+  letter-spacing: -0.01em;
+}
+.line code {
+  min-width: 0;
+}
+.line.add,
+.line.del {
+  box-shadow: inset 2px 0 #40c894;
+}
+.line.del {
+  box-shadow: inset 2px 0 #ed697b;
+}
+@media (min-width: 831px) {
+  .wide {
+    width: 95%;
+    max-width: 1640px;
+  }
+  .panels {
+    grid-template-columns: clamp(332px, 28vw, 420px) minmax(0, 1fr);
+    gap: 18px;
+  }
+  nav {
+    height: 66px;
+    margin-bottom: 18px;
+  }
+  .top {
+    height: 68px;
+  }
+  .scroll {
+    line-height: 1.85;
+  }
+  .line {
+    min-height: 1.85em;
+  }
+  .numbers i {
+    line-height: 1.99em;
+  }
+  .row {
+    height: clamp(34px, 4.65vh, 46px);
+  }
+  .composer textarea {
+    height: clamp(50px, 7.6vh, 94px);
+  }
+  .row button + button,
+  .listhead,
+  .filebar {
+    font-size: 13.5px;
+  }
+}
+@media (max-height: 890px) {
+  nav {
+    height: 58px;
+    margin-bottom: 14px;
+  }
+  .top {
+    height: 60px;
+  }
+  footer {
+    height: 42px;
+  }
+  .composer {
+    padding: 12px 15px;
+    gap: 8px;
+  }
+  .composer textarea {
+    height: 52px;
+  }
+  .listhead,
+  .filebar {
+    height: 48px;
+  }
+  .dropzone {
+    height: 64px;
+    margin: 4px 14px 12px;
+  }
+  .row {
+    height: clamp(32px, 4.47vh, 40px);
+  }
+  .list {
+    padding: 4px 0;
+  }
+}
+@media (max-height: 750px) {
+  .composer {
+    padding: 9px 14px;
+    gap: 6px;
+  }
+  .composer textarea {
+    height: 42px;
+  }
+  .dropzone {
+    height: 56px;
+    margin-bottom: 9px;
+  }
+  .row {
+    height: 31px;
+  }
+}
+@media (max-width: 830px) {
+  .dropzone {
+    background-size:
+      cover,
+      auto 110%;
+    background-repeat: no-repeat;
+    background-color: #0b1c28;
+  }
+  .branch .selector {
+    max-width: 22vw;
+  }
+  .brand svg {
+    width: 28px;
+  }
+  .row {
+    min-height: 36px;
   }
 }

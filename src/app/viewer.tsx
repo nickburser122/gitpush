@@ -1,6 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
-import { diffLines } from "diff";
+import { useMemo, useState, useEffect } from "react";
+import { compare, type Row } from "./compare";
 import Prism from "prismjs";
 import "prismjs/components/prism-typescript";
 import "prismjs/components/prism-jsx";
@@ -20,7 +20,7 @@ import {
   Pencil,
   ChevronRight,
 } from "lucide-react";
-import { FileChange, text } from "./sample";
+import type { FileChange } from "./sample";
 export function Icon({ path }: { path: string }) {
   const ext = path.split(".").pop();
   return ext === "tsx" || ext === "jsx" ? (
@@ -37,63 +37,102 @@ export function Icon({ path }: { path: string }) {
     <File />
   );
 }
-type Row = { a?: number; b?: number; line: string; kind: string };
-function compare(f: FileChange) {
-  const before = text(f.before),
-    after = text(f.after);
-  if (before === null || after === null) return null;
-  let a = 0,
-    b = 0;
-  const rows: Row[] = [];
-  const pairs: [Row?, Row?][] = [];
-  let pending: Row[] = [];
-  const flush = () => {
-    pending.forEach((r) => pairs.push([r, undefined]));
-    pending = [];
-  };
-  const parts = diffLines(before, after, { timeout: 200 });
-  if (!parts) return null;
-  for (const p of parts) {
-    for (const line of p.value.replace(/\n$/, "").split("\n")) {
-      const r = {
-        a: p.added ? undefined : ++a,
-        b: p.removed ? undefined : ++b,
-        line,
-        kind: p.added ? "add" : p.removed ? "del" : "",
-      };
-      rows.push(r);
-      if (p.removed) pending.push(r);
-      else if (p.added) pairs.push([pending.shift(), r]);
-      else {
-        flush();
-        pairs.push([r, r]);
-      }
-    }
+type Result = ReturnType<typeof compare>;
+type Job = {
+  file: FileChange;
+  summary: boolean;
+  resolve: (data: Result) => void;
+};
+let worker: Worker | null = null;
+let disabled = false;
+let running = false;
+const jobs: Job[] = [];
+
+function drain() {
+  if (running || !jobs.length) return;
+  running = true;
+  const job = jobs.shift()!;
+  const { before, after } = job.file;
+  let timer: ReturnType<typeof setTimeout>;
+  function finish(data: Result) {
+    clearTimeout(timer);
+    running = false;
+    job.resolve(data);
+    drain();
   }
-  flush();
-  return { a, b, rows, pairs, plus: rows.length - a, minus: rows.length - b };
+  function fallback() {
+    clearTimeout(timer);
+    if (worker) {
+      worker.onmessage = worker.onmessageerror = worker.onerror = null;
+      worker.terminate();
+      worker = null;
+    }
+    disabled = true;
+    setTimeout(() => {
+      let data: Result = null;
+      try {
+        data = compare(job.file, job.summary);
+      } catch {}
+      finish(data);
+    }, 0);
+  }
+  if (disabled) return fallback();
+  try {
+    worker ??= new Worker(new URL("./diff.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    worker.onmessage = (event) => finish(event.data);
+    worker.onerror = worker.onmessageerror = fallback;
+    timer = setTimeout(fallback, 4000);
+    worker.postMessage({ before, after, summary: job.summary });
+  } catch {
+    fallback();
+  }
 }
-const counts = new WeakMap<FileChange, number[]>();
-export function stats(files: FileChange[]) {
-  return files.reduce(
-    ([p, m], f) => {
-      let result = counts.get(f);
-      if (!result) {
-        if (f.before === null || f.after === null) {
-          const content = text(f.after ?? f.before);
-          const n = content ? content.replace(/\n$/, "").split("\n").length : 0;
-          result = f.before === null ? [n, 0] : [0, n];
-        } else {
-          const d = compare(f);
-          result = [d?.plus || 0, d?.minus || 0];
+
+function compute(file: FileChange, summary: boolean) {
+  if ((file.before?.length || 0) > 200000 || (file.after?.length || 0) > 200000)
+    return Promise.resolve(null);
+  return new Promise<Result>((resolve) => {
+    const job = { file, summary, resolve };
+    if (summary) jobs.push(job);
+    else jobs.unshift(job);
+    drain();
+  });
+}
+
+const counts = new WeakMap<FileChange, [number, number, number]>();
+export function useStats(files: FileChange[]) {
+  const [totals, setTotals] = useState<number[] | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    async function sum() {
+      let plus = 0,
+        minus = 0,
+        omitted = 0;
+      for (const f of files) {
+        let result = counts.get(f);
+        if (!result) {
+          setTotals(null);
+          const d = await compute(f, true);
+          if (stopped) return;
+          result = d ? [d.plus, d.minus, 0] : [0, 0, 1];
+          counts.set(f, result);
         }
-        counts.set(f, result);
+        plus += result[0];
+        minus += result[1];
+        omitted += result[2];
       }
-      return [p + result[0], m + result[1]];
-    },
-    [0, 0],
-  );
+      if (!stopped) setTotals([plus, minus, omitted]);
+    }
+    void sum();
+    return () => {
+      stopped = true;
+    };
+  }, [files]);
+  return totals;
 }
+
 export default function Viewer({
   file,
   split,
@@ -110,7 +149,25 @@ export default function Viewer({
   notify: (s: string) => void;
 }) {
   const [menu, setMenu] = useState(false);
-  const data = useMemo(() => compare(file), [file]);
+  const { before, after } = file;
+  const [preview, setPreview] = useState<{
+    before: string | null;
+    after: string | null;
+    data: Result;
+  }>();
+  useEffect(() => {
+    let stopped = false;
+    compute({ before, after, path: "", checked: false }, false).then((data) => {
+      if (!stopped) setPreview({ before, after, data });
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [before, after]);
+  const data =
+    preview && preview.before === before && preview.after === after
+      ? preview.data
+      : undefined;
   const path = file.path.split("/");
   const name = path.pop()!;
   const contents = useMemo(() => {
@@ -128,7 +185,7 @@ export default function Viewer({
     ].includes(ext)
       ? Prism.languages[ext]
       : Prism.languages.plain;
-    if (!data || data.rows.length > 2500) return null;
+    if (!data || !data.rows.length) return null;
     function cell(r?: Row, right = false) {
       return (
         <div className={"line " + (r?.kind || "")}>
@@ -145,7 +202,13 @@ export default function Viewer({
           <b>{r?.kind === "add" ? "+" : r?.kind === "del" ? "-" : ""}</b>
           <code
             dangerouslySetInnerHTML={{
-              __html: r ? Prism.highlight(r.line, grammar, ext) : "",
+              __html: r
+                ? Prism.highlight(
+                    r.line,
+                    r.line.length > 1000 ? Prism.languages.plain : grammar,
+                    ext,
+                  )
+                : "",
             }}
           />
         </div>
@@ -293,7 +356,13 @@ export default function Viewer({
           </div>
         </div>
       ) : (
-        <div className="empty">Binary or large file · Preview unavailable</div>
+        <div className="empty">
+          {data === undefined
+            ? "Comparing…"
+            : data && !data.plus && !data.minus
+              ? "Empty file"
+              : "Binary, large or complex file · Preview unavailable"}
+        </div>
       )}
     </section>
   );
