@@ -1,0 +1,49 @@
+import { useReducer } from "react";
+import type { Account, Entry, FileChange } from "../core/types";
+import { demo, initialLog, sample } from "../providers/demo";
+type State = {
+  files: FileChange[];
+  entries: Entry[];
+  acc: Account;
+  excluded: Set<string>;
+};
+function reduce(state: State, action: Partial<State>): State {
+  return { ...state, ...action };
+}
+export function useWorkspace() {
+  const [state, dispatch] = useReducer(reduce, {
+    files: sample,
+    entries: initialLog,
+    acc: demo,
+    excluded: new Set<string>(),
+  });
+  const { excluded, files } = state;
+  function select(items: FileChange[], on: boolean) {
+    const next = new Set(excluded);
+    for (const f of items) {
+      if (on) next.delete(f.path);
+      else next.add(f.path);
+    }
+    dispatch({ excluded: next });
+  }
+  return {
+    ...state,
+    select,
+    checked: (f: FileChange) => !excluded.has(f.path),
+    setAcc: (acc: Account) => dispatch({ acc }),
+    setFiles: (files: FileChange[], skip = excluded) =>
+      dispatch({
+        files,
+        excluded: new Set(
+          files.filter((f) => skip.has(f.path)).map((f) => f.path),
+        ),
+      }),
+    setEntries: (entries: Entry[]) => dispatch({ entries }),
+    loaded: (f: FileChange, before: string) =>
+      dispatch({
+        files: files.map((v) =>
+          v === f ? { ...f, before, pending: false } : v,
+        ),
+      }),
+  };
+}

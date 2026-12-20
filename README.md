@@ -1,38 +1,35 @@
 # Gitpush
 
-Browser workspace for reviewing files and committing changes to GitHub or GitLab.com. It uses provider APIs, not a local Git checkout.
+A static browser workspace for reviewing files and committing to GitHub or GitLab.com without a local checkout. Phase 0 keeps the upstream Gitpush workspace, keyboard controls and demo. It does not implement the later repository browser or proposal workflows.
 
-## Workflow
+## Use
 
-1. Open the repository menu. Connect an initialized repository with a token that can read and write repository contents.
-2. Choose a branch. Drop files or a folder, or create a file by path.
-3. Review unified or split diffs. Select files and enter a commit summary.
-4. Confirm **Commit & push**. The commit goes directly to the selected branch.
+- Start in the demo. Drop files or folders, upload with a destination prefix or create a file. Select changes, inspect unified or split diffs, enter a summary, then review and confirm. Demo commits update only the tab's branch history. They do not call a provider.
+- **Sign in** from the repository menu, footer or `R`. Type a repository path or list your repositories, filter the loaded names and load more. A GitHub fine-grained PAT needs access to the repository and **Contents: Read and write**. A classic `repo` PAT also works. Pull request permissions are not needed for this phase. For GitLab.com use a PAT with `api`. Use the narrowest suitable access and an expiration date.
+- `Ctrl/Cmd K` opens commands and files. `?` shows shortcuts. `J/K` moves through files, `X` toggles selection, `S` changes diff layout, `E` edits and `Ctrl/Cmd Enter` opens review. Switch branches from the header. Branch filters search loaded pages. History loads 30 commits at a time; only commits from this session include diffs.
+- Fetch origin to check for new changes. If a staged path diverged, Gitpush shows affected paths and new blob IDs. Reapply keeps **your whole file**, not a line merge. Inspect the new diff before pushing. Discard removes only the listed conflicts. No force push or automatic write retry. After an uncertain network result, fetch before retrying.
 
-The default workspace is a demo. Demo commits stay in the tab. Reloading clears the workspace, including uncommitted files and connection details.
+## Privacy and security
 
-## Limits
+All Git operations run in the browser. Only `https://api.github.com` (REST and GraphQL) or `https://gitlab.com/api/v4/` receives the chosen token in a request header. Requests omit cookies and referrers, reject redirects, use no-store and time out after 60 seconds. Repository names, paths, refs and API lookups go directly to the provider. Selected contents and commit messages go there on confirmed writes. There is no Git proxy, runtime database, analytics, remote font, external script, service worker or API cache on disk. Static assets come from the deployment. Use a trusted HTTPS build: anyone able to change the delivered JavaScript can change what it does.
 
-- The browser sends the token and repository requests through `/api/git`. Use a trusted HTTPS deployment. Gitpush does not save tokens in a database.
-- The branch menu requests up to 100 branches. History requests 30 commits. Full historical diffs are not fetched.
-- Files: 2.8 MB each. Text previews: UTF-8, up to 150,000 bytes per side and 2,500 diff rows. Binary files and expensive comparisons may have no preview.
-- Diff computation runs in a Web Worker with a main-thread fallback. Highlighting and rendering run on the main thread.
-- Large pushes become multiple commits. A failure does not roll back earlier commits. Fetch origin before retrying an uncertain push.
+The app does not persist tokens, credentials, warnings, settings, drafts or file contents. Tokens live in browser memory. Disconnect to clear a live workspace; reload or close the tab to clear all state, including demo commits and uncommitted files. A 401 from a connected provider drops the active credential and reopens sign-in. Reconnect to the same repository to resume staged work. Revoke tokens at the provider; disconnect does not revoke them. The scanner warns about common credential formats, including in commit messages; it is not a guarantee. Each warning requires separate approval for that review. File previews use text and Prism tokens rendered as React elements, never user HTML.
 
-## Development
+## Development and hosting
 
-Node.js 22 LTS and npm. Run `npm ci`, then `npm run dev`. Open http://localhost:3000.
+Use Node.js 22.13+ and npm. `npm ci`, `npm run dev`, then open http://localhost:3000. Set `NEXT_TELEMETRY_DISABLED=1` in your shell to opt out of Next CLI build telemetry. No runtime environment variables needed.
 
-`DATABASE_URL` is optional. When set, `/api/health` checks PostgreSQL through Drizzle. Git operations do not require PostgreSQL.
+Run `npx next typegen`, `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. Vitest is the only new test tool in the project, for deterministic core and provider tests. `npm start` serves `out/` locally for preview only. The static `/api/health` file supports the preview host; it executes no code. There are no API routes.
 
-## Checks
+Deploy **out/** at the site root over HTTPS. Use `npm run build`, not bare `next build`: postbuild adds a per-document CSP with hashes of Next's inline bootstrap scripts. Do not transform HTML afterward. Vercel headers are in `vercel.json` and Pages-style rules in `public/_headers`. Other hosts must configure equivalent HTTP headers, particularly `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, no-referrer and Permissions-Policy. GitHub Pages cannot set every response header directly. The fixed host policy allows Next inline scripts because their hashes change at build time; the additional HTML policy intersects with it to allow **only** same-origin scripts and those exact hashes. Inline styles support dynamic editor size and layout. The generated HTML policy cannot enforce frame ancestors by itself.
 
-```sh
-npm exec -- next typegen
-npm run typecheck
-npm run build
-```
+## Limits and verification
 
-## Deployment
+- Files: 2,800,000 bytes each. Text: valid UTF-8 up to 150,000 bytes per side. Diff budget 200 ms, 2,500 displayed rows, 1,000 characters per highlighted line. Unopened remote baselines are uncounted. A worker handles diffs with timeout fallback; large Git blob hashes also use workers. Inventory is metadata, not a checkout. Large or truncated trees fall back to directory lookups. SHA-1 blob matching assumes conventional SHA-1 repositories. Dot-prefixed segments, unsafe names, key files, control characters, case duplicates and file/folder collisions are excluded.
+- [GitHub](https://docs.github.com/en/graphql/reference/commits): one `createCommitOnBranch` with `expectedHeadOid` on an existing branch. No verified public hard mutation file-count or body-size cap was found. No guessed split at 100 files or 3.8 MB. If rejected for size, select fewer changes. For a truly empty repo select one file to [initialize with PUT contents](https://docs.github.com/en/rest/guides/using-the-rest-api-to-interact-with-your-git-database); remaining files stay staged. Initial creation lacks the GraphQL expected-head guarantee; the client rechecks for existing branches first.
+- [GitLab commits](https://docs.gitlab.com/api/commits/): `actions[]`, `force:false`, latest branch check and `last_commit_id` from metadata for updates/deletes. This is not a server-side compare-and-swap for unrelated branch changes. Empty projects use create actions on the default branch (fallback `main`). GitLab documents a default 300 MB body limit and 3 requests per 30 seconds above 20 MB, not a confirmed action-count ceiling. Gitpush plans groups against 300 MiB of serialized data. Review gives the count; finished groups remain committed and failed/unattempted groups stay staged. Provider configuration, permissions, quotas or protected branches can reject writes below these sizes.
+- Real browser probes without authentication: GitHub public REST and GitLab public REST returned readable 200s. GitHub GraphQL POST returned a readable 401. OPTIONS allowed the needed auth and JSON headers. Public tree reads and GitLab file HEAD metadata were checked. This establishes CORS, **not** authenticated PAT access. Writes, initializations, stale-head behavior and large payloads have not been live-tested against disposable accounts. Provider write tests use mocks. No proxy fallback.
 
-Vercel: Next.js preset, `npm ci`, `npm run build`. Keep `package-lock.json` in version control. Check project-level overrides if Vercel reports a different command.
+## Later phases
+
+Repository browsing, remote rename/delete, branch creation, PR/MR actions, arbitrary historical diffs, revert/restore and compare, persistent drafts, CodeMirror and OAuth remain outside Phase 0.

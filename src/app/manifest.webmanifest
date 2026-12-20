@@ -1,0 +1,11 @@
+{
+  "name": "Gitpush",
+  "short_name": "Gitpush",
+  "start_url": "/",
+  "theme_color": "#0a0d11",
+  "background_color": "#0a0d11",
+  "icons": [
+    { "src": "/icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/mark.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
