@@ -1,3 +1,12 @@
+import { useSyncExternalStore } from "react";
+function subscribe(fn: () => void) {
+  window.addEventListener("gitpush-appearance", fn);
+  window.addEventListener("storage", fn);
+  return () => {
+    window.removeEventListener("gitpush-appearance", fn);
+    window.removeEventListener("storage", fn);
+  };
+}
 import { Keyboard, Link2, PanelLeft } from "lucide-react";
 
 export function SettingsDialog({
@@ -13,8 +22,30 @@ export function SettingsDialog({
   setWrap: (v: boolean) => void;
   open: (v: string) => void;
 }) {
+  const mode = useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.dataset.preference ?? "system",
+    () => "system",
+  );
   return (
     <>
+      <label>
+        Appearance
+        <select
+          value={mode}
+          onChange={(event) =>
+            window.dispatchEvent(
+              new CustomEvent("gitpush-appearance", {
+                detail: event.target.value,
+              }),
+            )
+          }
+        >
+          <option value="system">System default</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
       <label>
         Code size · {font}px
         <input

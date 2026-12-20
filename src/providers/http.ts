@@ -29,9 +29,11 @@ export async function request<T>(
   const r = await fetch(url, {
     method,
     headers: {
-      ...(hub
-        ? { Authorization: `Bearer ${token}` }
-        : { "PRIVATE-TOKEN": token }),
+      ...(token.startsWith("Bearer ") && !hub
+        ? { Authorization: token }
+        : hub
+          ? { Authorization: `Bearer ${token}` }
+          : { "PRIVATE-TOKEN": token }),
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -99,7 +101,10 @@ export async function request<T>(
       );
     const msg =
       typeof raw === "string"
-        ? raw.split(token).join("[redacted]").slice(0, 260)
+        ? raw
+            .split(token.replace(/^Bearer /, ""))
+            .join("[redacted]")
+            .slice(0, 260)
         : "Provider rejected the request.";
     throw new ProviderError(
       r.status,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { getProvider, services, defaultService } from "../../providers";
 import type { Account } from "../../core/types";
-import type { GitProvider } from "../../providers/types";
+import type { GitProvider, Repo } from "../../providers/types";
 type Kind = keyof typeof services;
 export function Connect({
   count,
@@ -23,7 +23,7 @@ export function Connect({
     ),
     [repo, setRepo] = useState(initial.kind === "demo" ? "" : initial.repo),
     [token, setToken] = useState(""),
-    [repos, setRepos] = useState<string[]>([]),
+    [repos, setRepos] = useState<Repo[]>([]),
     [page, setPage] = useState(0),
     [more, setMore] = useState(false);
   const info = services[kind];
@@ -35,7 +35,7 @@ export function Connect({
   function list() {
     run("Loading repositories", async () => {
       const data = await getProvider(kind, token.trim()).listRepos(page + 1);
-      setRepos([...repos, ...data.entries.map((r) => r.name)]);
+      setRepos([...repos, ...data.entries]);
       setPage(page + 1);
       setMore(data.hasMore);
     });
@@ -102,24 +102,55 @@ export function Connect({
         })}
       </div>
       <p>
-        Gitpush keeps your token and files in memory only. Your browser sends
-        requests directly to {info.name}, never through Gitpush. Reloading
-        clears this workspace.
+        Tokens stay in memory. Local drafts are saved on this device. Your
+        browser sends requests directly to {info.name}, never through Gitpush.
+        Disconnect to clear this repository’s drafts.
       </p>
-      <label>
-        Personal access token
-        <input
-          type="password"
-          autoComplete="off"
-          placeholder={info.placeholder}
-          required
-          value={token}
-          onChange={(e) => {
-            setToken(e.target.value);
+      {info.authorize && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() =>
+            run("Waiting for GitLab", async () => {
+              const auth = await info.authorize!();
+              setToken(auth);
+              reset();
+              const data = await getProvider(kind, auth).listRepos(1);
+              setRepos(data.entries);
+              setPage(1);
+              setMore(data.hasMore);
+            })
+          }
+        >
+          Continue with GitLab
+        </button>
+      )}
+      {token.startsWith("Bearer ") ? (
+        <button
+          type="button"
+          onClick={() => {
+            setToken("");
             reset();
           }}
-        />
-      </label>
+        >
+          Authorized · Use a token instead
+        </button>
+      ) : (
+        <label>
+          Personal access token
+          <input
+            type="password"
+            autoComplete="off"
+            placeholder={info.placeholder}
+            required
+            value={token}
+            onChange={(e) => {
+              setToken(e.target.value);
+              reset();
+            }}
+          />
+        </label>
+      )}
       <p>{info.scope}</p>
       <a href={info.url} rel="noreferrer" target="_blank">
         Create a token on {info.name} ↗
@@ -136,13 +167,18 @@ export function Connect({
       {page > 0 && (
         <div className="palette">
           {repos
-            .filter((r) => r.toLowerCase().includes(repo.toLowerCase()))
-            .map((name) => (
+            .filter((r) => r.name.toLowerCase().includes(repo.toLowerCase()))
+            .map(({ name, defaultBranch, private: restricted }) => (
               <button key={name} type="button" onClick={() => setRepo(name)}>
-                {name}
+                {name}{" "}
+                <small>
+                  {restricted ? "Private" : "Public"} · {defaultBranch}
+                </small>
               </button>
             ))}
-          {!repos.length && <p>No repositories available</p>}
+          {!repos.some((r) =>
+            r.name.toLowerCase().includes(repo.toLowerCase()),
+          ) && <p>No matches on loaded pages</p>}
         </div>
       )}
       {(!page || more) && (

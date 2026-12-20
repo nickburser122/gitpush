@@ -1,5 +1,19 @@
 # Gitpush completion plan
 
+## Integration status against e72c1a2
+
+The checklist below is the original acceptance plan, not a current list of missing source files. All active modules are in `src/` and `public/`. No original preview files were removed. See the README for exact setup, bounds and implementation differences.
+
+- Appearance and Phase 0: theme integrated into the exported layout, Settings and CSS; local assets, static export, CSP hashing and existing safety tests retained. Anonymous OPTIONS probes returned GitHub REST/GraphQL 204 and GitLab REST 200. This is not authenticated browser-write verification.
+- Phase 1: Files, lazy reads, paired rename/deletion, download, editing, selection and grouped commit review use the original staging reducer and providers.
+- Phase 2: paged refs, pinned branch creation, proposal flow, request list/detail, close and guarded merge/squash integrated. The existing-branch request flow is the manual recovery path. A provider can reject a merge or make check data unavailable.
+- Phase 3: immutable tree comparisons replace patch parsing. Tree limits fail closed; merge reversion and special modes are excluded. Restore, inverse staging, native GitLab revert and branch comparison are integrated.
+- Phase 4: dynamic editor, local branch drafts, reset and GitLab public-client PKCE integrated. Registration and the hosted callback are external prerequisites.
+- Local evidence: Vitest covers provider fixtures, staging, conflict and history safety. Chromium demo exercised the export at desktop and 390px, including theme, file navigation, editing, restore after reload, proposing and squashing. Vercel CLI produced static output with local Next.js project settings, no hosted account settings or deployment.
+- Still required for release sign-off: register and exercise GitLab OAuth, run the disposable authenticated GitHub and GitLab acceptance matrix below (including limits, protection rules and partial failures), check the target Vercel dashboard and verify the published URL. Optional GitHub App, offline shell and additional providers are not included.
+
+## Original checklist
+
 Source of truth: `gitpush.txt` sections 1–13. Baseline: linked repository README (`upstream.md`). A local interaction is not proof of a provider workflow. All integration work belongs in the original Next.js 16 / React 19 strict TypeScript project, preserving client-only export, its design, existing workers and provider interfaces. No source comments or additional runtime services.
 
 ## Appearance — overlay prepared, integration pending

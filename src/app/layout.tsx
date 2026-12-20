@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
-export const viewport = { themeColor: "#0a0d11" };
+import "./appearance.css";
 export const metadata = {
   referrer: "no-referrer" as const,
   icons: { apple: "/icon.png" },
@@ -10,7 +11,14 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: readFileSync("public/appearance.js", "utf8"),
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

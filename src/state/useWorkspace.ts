@@ -24,7 +24,8 @@ export function useWorkspace() {
   );
   function select(items: FileChange[], on: boolean) {
     const next = new Set(excluded);
-    for (const f of items) {
+    const paths = new Set(items.flatMap((f) => [f.path, f.linked]));
+    for (const f of files.filter((f) => paths.has(f.path))) {
       if (on) next.delete(f.path);
       else next.add(f.path);
     }

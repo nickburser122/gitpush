@@ -43,6 +43,14 @@ export function BranchMenu({
       </button>
       {menu === "branch" && (
         <div className="menu left">
+          <button onClick={() => open(expired ? "Sign in" : "New branch")}>
+            <GitBranch /> New branch from current head
+          </button>
+          <button
+            onClick={() => open(expired ? "Sign in" : "Compare branches")}
+          >
+            Compare branches
+          </button>
           <small>SWITCH BRANCH</small>
           <input
             placeholder="Filter branches"
@@ -73,7 +81,15 @@ export function BranchMenu({
                 {acc.branch === b && <Check />}
               </button>
             ))}
-          {acc.more && <button onClick={moreBranches}>Load more</button>}
+          {!acc.more &&
+            !acc.branches.some((b) =>
+              b.toLowerCase().includes(branchFilter.toLowerCase()),
+            ) && <p>No matching branches</p>}
+          {acc.more && (
+            <button onClick={moreBranches}>
+              {branchFilter ? "Search more branches" : "Load more"}
+            </button>
+          )}
         </div>
       )}
     </div>

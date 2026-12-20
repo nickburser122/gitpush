@@ -19,10 +19,15 @@ for (const name of readdirSync("out", { recursive: true }).filter((n) =>
     .headers[0].headers.find((h) => h.key === "Content-Security-Policy")
     .value.replace("'unsafe-inline'", [...hashes].join(" "))
     .replace("; frame-ancestors 'none'", "");
+  const callback =
+    name === "oauth.html" &&
+    !hashes.size &&
+    html.includes('<script src="/oauth.js"></script>') &&
+    policy.includes("script-src 'self' ;");
   if (
     !html.includes("<head>") ||
-    !hashes.size ||
-    !policy.includes("script-src 'self' 'sha256-")
+    (!callback &&
+      (!hashes.size || !policy.includes("script-src 'self' 'sha256-")))
   ) {
     throw new Error(`Cannot secure ${path}: inspect Next bootstrap output.`);
   }

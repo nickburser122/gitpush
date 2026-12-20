@@ -1,3 +1,4 @@
+import { collaboration } from "./requests";
 import type { ChangeSet, FileChange } from "../core/types";
 import { request, paged, ProviderError, validateRepo } from "./http";
 import {
@@ -102,6 +103,11 @@ export function github(token: string): GitProvider {
     );
   }
   return {
+    ...collaboration(token, root, true),
+    async inventory(repo, ref) {
+      const t = await treeAt(repo, ref, true);
+      return t.truncated || t.tree.length > 40000 ? null : t.tree;
+    },
     async listRepos(page) {
       const { entries, hasMore } = await paged<Meta>(
         `https://api.github.com/user/repos?sort=updated&per_page=100&page=${page}`,

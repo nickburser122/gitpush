@@ -1,3 +1,4 @@
+import { collaboration } from "./requests";
 import type { ChangeSet, FileChange } from "../core/types";
 import { request, paged, validateRepo, ProviderError } from "./http";
 import {
@@ -94,9 +95,17 @@ export function gitlab(token: string): GitProvider {
       all.push(...rows.map((n) => ({ ...n, sha: n.id })));
       if (!hasMore || !rows.length) return all;
       if (recursive && page >= 20) return null;
+      if (page >= 40)
+        throw Error(
+          "Directory exceeds 4,000 entries. Cannot verify the full tree.",
+        );
     }
   }
   return {
+    ...collaboration(token, root, false),
+    async inventory(repo, ref) {
+      return nodes(repo, ref, "", true);
+    },
     async listRepos(page) {
       const { entries, hasMore } = await paged<Meta>(
         projects +
@@ -181,6 +190,26 @@ export function gitlab(token: string): GitProvider {
         sha: f.blob_id,
         lastCommitId: f.last_commit_id,
       };
+    },
+    async revert(repo, branch, id, expected) {
+      const endpoint = base(repo) + "/commits/" + enc(id) + "/revert";
+      const dry = await request<{ dry_run: string }>("POST", endpoint, {
+        token,
+        body: { branch, dry_run: true },
+      });
+      if (dry.dry_run !== "success")
+        throw Error("GitLab could not verify the revert.");
+      if ((await this.head(repo, branch)) !== expected) throw new HeadMoved();
+      const c = await request<{ id: string; parent_ids: string[] }>(
+        "POST",
+        endpoint,
+        { token, body: { branch } },
+      );
+      if (c.parent_ids?.[0] !== expected)
+        throw Error(
+          "Revert returned a different parent. Fetch origin and inspect history. Do not repeat the revert.",
+        );
+      return c.id;
     },
     groups,
     commitUrl: (repo, id) => `https://gitlab.com/${repo}/-/commit/${id}`,

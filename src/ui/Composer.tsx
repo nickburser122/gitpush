@@ -7,6 +7,7 @@ export function Composer({
   body,
   setTitle,
   setBody,
+  propose,
   confirm,
 }: {
   acc: Account;
@@ -14,6 +15,7 @@ export function Composer({
   body: string;
   setTitle: (v: string) => void;
   setBody: (v: string) => void;
+  propose: () => void;
   confirm: () => void;
 }) {
   return (
@@ -39,6 +41,9 @@ export function Composer({
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
+      <button className="propose" onClick={propose}>
+        Propose changes
+      </button>
       <button className="primary" onClick={confirm}>
         <ArrowUp size={17} />
         Commit & push<kbd>⌘ ↵</kbd>

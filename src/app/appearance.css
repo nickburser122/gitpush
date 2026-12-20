@@ -1,0 +1,432 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f8fa;
+  --panel: #fff;
+  --line: #d5dee6;
+  --muted: #586779;
+  --accent: #087453;
+  --ink: #172434;
+  --hover: #edf2f7;
+  --tint: #dcf6ed;
+  & * {
+    scrollbar-color: #b6c3d1 transparent;
+  }
+  &
+    :is(
+      body,
+      .brand,
+      .chosen,
+      .line,
+      label,
+      .dialog > button:not(.primary),
+      .review,
+      .back,
+      .command,
+      .secondary,
+      .providers button,
+      .target,
+      .toast,
+      .menu
+    ) {
+    color: var(--ink);
+  }
+  &
+    :is(
+      header,
+      .viewer,
+      .menu,
+      .toast,
+      .secondary,
+      .providers button,
+      .command,
+      .switch button.active,
+      .providers .active
+    ) {
+    background: white;
+    border-color: var(--line);
+    box-shadow: 0 1px 4px #14213a13;
+  }
+  & :is(.listhead, .filebar, .switch, .target, .tab b, .divider) {
+    background: var(--hover);
+  }
+  &
+    :is(
+      .selector svg:last-child,
+      .branch svg,
+      .icon,
+      .fetch,
+      .focus small,
+      .composer > div > svg,
+      .crumb span,
+      .secondary svg:last-child,
+      p,
+      .palette kbd,
+      .numbers,
+      .token.comment
+    ) {
+    color: var(--muted);
+  }
+  &
+    :is(
+      button:hover,
+      a:hover,
+      nav .chosen,
+      footer button:not(.icon),
+      .branch .selector svg:first-child,
+      .target svg
+    ) {
+    color: var(--accent);
+  }
+  &
+    :is(
+      .menu button,
+      .icon,
+      .row,
+      .entry,
+      .command,
+      .secondary,
+      .providers button
+    ):hover {
+    background: var(--hover);
+  }
+  &
+    :is(
+      .chosen b,
+      .entry.focus,
+      .row.focus,
+      .palette .highlight,
+      .palette button:hover,
+      .providers button.active
+    ) {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  & :is(input, textarea, select) {
+    color: var(--ink);
+    background: white;
+    border-color: var(--line);
+  }
+  & :is(input, textarea, select):focus {
+    border-color: var(--accent);
+  }
+  & :is(input, textarea)::placeholder {
+    color: var(--muted);
+  }
+  & .M {
+    background: #fff1d0;
+    color: #854000;
+  }
+  & .A {
+    background: #dcf6ed;
+    color: #096343;
+  }
+  & .D {
+    background: #ffe6ea;
+    color: #aa2036;
+  }
+  &
+    :is(
+      .primary,
+      .primary:hover,
+      .composer .primary,
+      .uploadgroup,
+      .uploadgroup button,
+      .box.checked,
+      .box.checked:hover,
+      .composer kbd
+    ) {
+    color: white;
+    background: #087453;
+    border-color: #087453;
+  }
+  & :is(.primary, .uploadgroup button):hover {
+    background: #075f46;
+    color: white;
+  }
+  & .dropzone {
+    color: #effff9;
+    --accent: #54ebbe;
+  }
+  & :is(.hunk, .hunk button) {
+    background: #e9f3fc;
+    color: #235786;
+  }
+  & .hunk button:hover {
+    background: #c9e4fb;
+  }
+  & .add {
+    background: #e5faed;
+  }
+  & .del {
+    background: #ffebed;
+  }
+  & .add .numbers {
+    background: #c9f2d8;
+    color: #096343;
+  }
+  & .del .numbers {
+    background: #ffd6da;
+    color: #992136;
+  }
+  & :is(em, .add b) {
+    color: #096343;
+  }
+  & :is(strong, .del b) {
+    color: #aa2036;
+  }
+  & .token:is(.keyword, .boolean, .tag) {
+    color: #7728a4;
+  }
+  & .token:is(.string, .attr-value) {
+    color: #08603f;
+  }
+  & .token:is(.function, .class-name) {
+    color: #1549aa;
+  }
+  & .token:is(.operator, .attr-name) {
+    color: #115b77;
+  }
+  & .token.punctuation {
+    color: #39485e;
+  }
+  & .token:is(.number, .property) {
+    color: #913f0c;
+  }
+  & .palette kbd {
+    border-color: var(--line);
+  }
+  & input[type="file"]::file-selector-button {
+    background: var(--tint);
+    color: var(--accent);
+  }
+}
+:root[data-theme="light"] .brand svg {
+  color: var(--accent);
+}
+:root[data-theme="light"] .dropzone:hover {
+  color: white;
+}
+:root[data-theme="light"] .row:hover {
+  background: #eff5f8;
+}
+:root[data-theme="light"] .row.focus {
+  background: var(--tint);
+}
+:root[data-theme="light"] .box:not(.checked) {
+  border-color: #8497a6;
+}
+:root[data-theme="light"] .box.checked svg {
+  color: white;
+}
+:root[data-theme="light"] .uploadgroup button + button {
+  border-left-color: #ffffff50;
+}
+:root[data-theme="light"] .command {
+  border: 1px solid var(--line);
+}
+:root[data-theme="light"] .composer > div,
+.entry small,
+.tools small {
+  color: var(--muted);
+}
+:root[data-theme="light"] .providers button.active {
+  border-color: var(--accent);
+}
+:root[data-theme="light"] .avatar {
+  border-color: var(--line);
+}
+:root[data-theme="light"] .loading {
+  color: white;
+}
+:root[data-theme="light"] .filebar button.active {
+  color: var(--ink);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tools button,
+.propose {
+  font-size: 12px;
+  color: var(--accent);
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+}
+.tools button:hover,
+.propose:hover,
+.treeitem:hover {
+  background: var(--bg);
+}
+.tools b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.summary .tools,
+.dialog .tools {
+  border: 0;
+  padding: 10px 0 0;
+}
+.offer {
+  margin-bottom: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.contentsView {
+  padding: 16px;
+  font: var(--code)/1.6 var(--mono);
+  min-height: 0;
+  margin: 0;
+}
+.wrap .contentsView {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.list .treeitem {
+  display: flex;
+  justify-content: start;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.treeitem svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.dialog button,
+.menu button,
+.entry {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dialog:has(.codehost) {
+  width: min(850px, 94vw);
+}
+.codehost {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.codehost .cm-editor {
+  height: 45vh;
+  font-size: var(--code);
+}
+.codehost .cm-scroller {
+  font-family: var(--mono);
+  overflow: auto;
+}
+.codehost .cm-gutters,
+.codehost .cm-panels {
+  color: var(--muted);
+  background: var(--panel);
+  border-color: var(--line);
+}
+.codehost .cm-activeLine,
+.codehost .cm-activeLineGutter {
+  background: #29ba9817;
+}
+.codehost .cm-cursor {
+  border-color: var(--accent);
+}
+.codehost .cm-selectionBackground,
+.codehost .cm-focused .cm-selectionBackground {
+  background: #30ada65c !important;
+}
+.codehost .cm-focused {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.codehost .cm-search input {
+  width: auto;
+  max-width: 150px;
+}
+.codehost .cm-search button {
+  display: inline-flex;
+  color: var(--accent);
+  background: var(--panel);
+}
+.dialog select {
+  width: 100%;
+  margin-top: 7px;
+}
+.dialog .review {
+  overflow-wrap: anywhere;
+}
+.composer .propose {
+  border: none;
+  align-self: flex-start;
+  padding: 0;
+}
+@media (max-width: 930px) {
+  nav .requestsTab span {
+    display: none;
+  }
+  nav {
+    gap: 15px;
+  }
+}
+@media (max-width: 600px) {
+  nav {
+    gap: 10px;
+  }
+  nav .tab svg:not(.requestsTab svg) {
+    display: none;
+  }
+  .tab.requestsTab svg {
+    display: block;
+  }
+  .uploadgroup button:first-child svg {
+    display: none;
+  }
+  nav .tab {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .dialog {
+    padding: 16px;
+  }
+  .summary {
+    padding: 12px;
+  }
+  .summary h3 {
+    max-height: 100px;
+    overflow: auto;
+  }
+  .offer {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 400px) {
+  nav {
+    gap: 7px;
+  }
+  .uploadgroup button {
+    padding: 0 6px;
+  }
+  .tab b {
+    padding: 2px 4px;
+  }
+}
+@media (max-width: 350px) {
+  .uploadgroup button:first-child {
+    display: none;
+  }
+  .uploadgroup button + button {
+    border-radius: 6px;
+  }
+  .tab b {
+    display: none;
+  }
+}

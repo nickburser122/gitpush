@@ -15,7 +15,7 @@ export function Dialog({
   useLayoutEffect(() => {
     const panel = ref.current!;
     const selector =
-      "input:not(:disabled),textarea:not(:disabled),button:not(:disabled),select,a[href]";
+      "input:not(:disabled),textarea:not(:disabled),button:not(:disabled),select,a[href],[contenteditable=true]";
     (
       panel.querySelector<HTMLElement>(
         "input:not(:disabled),textarea:not(:disabled),button.primary",

@@ -1,4 +1,5 @@
 export type FileChange = {
+  linked?: string;
   path: string;
   before: string | null;
   after: string | null;

@@ -1,3 +1,8 @@
+import dynamic from "next/dynamic";
+const CodeEditor = dynamic(() => import("../CodeEditor"), {
+  ssr: false,
+  loading: () => <p>Loading editor…</p>,
+});
 import { Trash2 } from "lucide-react";
 import { encode } from "@/core/base64";
 import type { Input } from "@/state/staging";
@@ -29,12 +34,7 @@ export function EditFile({
         value={path}
         onChange={(e) => setPath(e.target.value)}
       />
-      <textarea
-        className="editor"
-        placeholder="File contents"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-      />
+      <CodeEditor value={draft} onChange={setDraft} />
       {modal === "Edit file" && file.before !== null && (
         <button
           onClick={() =>

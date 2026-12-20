@@ -1,3 +1,4 @@
+import { authorize, client } from "./oauth";
 import { SiGithub, SiGitlab } from "react-icons/si";
 import { github } from "./github";
 import { gitlab } from "./gitlab";
@@ -6,6 +7,7 @@ import type { Account } from "../core/types";
 export const services = {
   github: {
     name: "GitHub",
+    authorize: undefined,
     icon: SiGithub,
     path: "owner/repository",
     placeholder: "github_pat_…",
@@ -15,6 +17,7 @@ export const services = {
   },
   gitlab: {
     name: "GitLab",
+    authorize: client ? authorize : undefined,
     icon: SiGitlab,
     path: "group/project",
     placeholder: "glpat-…",

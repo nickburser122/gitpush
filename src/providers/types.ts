@@ -1,3 +1,4 @@
+import type { Collaboration } from "./requests";
 import type { ChangeSet, Entry, FileChange } from "../core/types";
 export type Page<T> = { entries: T[]; hasMore: boolean };
 export type Repo = { name: string; defaultBranch: string; private: boolean };
@@ -9,7 +10,14 @@ export type Node = {
   mode: string;
 };
 export type BlobData = { base64: string; sha: string; lastCommitId?: string };
-export interface GitProvider {
+export interface GitProvider extends Collaboration {
+  revert?(
+    repo: string,
+    branch: string,
+    id: string,
+    expected: string,
+  ): Promise<string>;
+  inventory(repo: string, ref: string): Promise<Node[] | null>;
   listRepos(page: number): Promise<Page<Repo>>;
   repoInfo(repo: string): Promise<Repo>;
   branches(repo: string, page: number, query?: string): Promise<Page<string>>;

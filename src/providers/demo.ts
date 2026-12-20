@@ -1,3 +1,4 @@
+import { checkDecision, type Proposal } from "./requests";
 const header = `import React from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from './Logo'
@@ -158,9 +159,97 @@ export function demoProvider(): GitProvider {
       f.before === null ? [] : [[f.path, f.before] as const],
     ),
   );
+  const parents = new Map<string, string>();
+  const requests = new Map<number, Proposal>();
+  const forks = new Map<string, string>();
+  const log = (branch: string) => logs.get(branch) ?? initialLog;
+  for (const [i, c] of initialLog.entries()) {
+    const next = initialLog[i + 1];
+    if (next) parents.set(c.id, next.id);
+    snapshots.set(c.id, new Map([...initial].filter((_, j) => j % 4 >= i)));
+  }
   const snapshot = (ref: string) => snapshots.get(ref) ?? initial;
   const repo = { name: demo.repo, defaultBranch: "main", private: false };
   return {
+    async parents(_, id) {
+      return parents.has(id) ? [parents.get(id)!] : [];
+    },
+    async createBranch(_, name, sha) {
+      if (demo.branches.includes(name) || logs.has(name))
+        throw Error("Branch already exists");
+      for (const items of [initialLog, ...logs.values()]) {
+        const i = items.findIndex((c) => c.id === sha);
+        if (i !== -1) {
+          logs.set(name, items.slice(i));
+          forks.set(name, sha);
+          return;
+        }
+      }
+      throw new HeadMoved();
+    },
+    async proposal(_, id) {
+      const p = requests.get(id);
+      if (!p) throw Error("Unknown request");
+      const base = log(p.target)[0].id;
+      const ready = base === forks.get(p.source);
+      return {
+        ...p,
+        sha: log(p.source)[0].id,
+        base,
+        ready,
+        status: ready ? "Ready · demo" : "Target diverged · demo",
+      };
+    },
+    async proposals(repo) {
+      return pageOf(
+        await Promise.all(
+          [...requests.values()]
+            .filter((p) => p.open)
+            .map((p) => this.proposal(repo, p.id)),
+        ),
+      );
+    },
+    async propose(repo, source, target, title) {
+      if (
+        source === target ||
+        !logs.has(source) ||
+        (!demo.branches.includes(target) && !logs.has(target))
+      )
+        throw Error("Choose two existing, different branches");
+      const id = requests.size + 1;
+      requests.set(id, {
+        id,
+        source,
+        target,
+        title,
+        sha: "",
+        ready: false,
+        url: "",
+        status: "",
+        open: true,
+      });
+      return this.proposal(repo, id);
+    },
+    async decide(repo, item, action) {
+      const p = await this.proposal(repo, item.id);
+      checkDecision(item, p, action);
+      if (action === "merge") logs.set(p.target, log(p.source));
+      if (action === "squash") {
+        const old = snapshot(p.base!),
+          next = snapshot(p.sha);
+        await this.commit(repo, p.target, {
+          expectedHead: p.base!,
+          title: p.title,
+          body: "",
+          bases: new Map(),
+          upserts: [...next]
+            .filter(([path, b]) => old.get(path) !== b)
+            .map(([path, base64]) => ({ path, base64 })),
+          deletions: [...old.keys()].filter((path) => !next.has(path)),
+        });
+      }
+      requests.set(p.id, { ...p, open: false });
+    },
     async listRepos() {
       return pageOf([repo]);
     },
@@ -168,7 +257,7 @@ export function demoProvider(): GitProvider {
       return repo;
     },
     async branches() {
-      return pageOf(demo.branches);
+      return pageOf([...new Set([...demo.branches, ...logs.keys()])]);
     },
     async commits(_, branch) {
       return pageOf(logs.get(branch) ?? initialLog);
@@ -176,21 +265,32 @@ export function demoProvider(): GitProvider {
     async head(_, branch) {
       return (logs.get(branch) ?? initialLog)[0].id;
     },
-    async tree(_, ref, dir = "") {
+    async tree(repo, ref, dir = "") {
+      const prefix = dir ? dir + "/" : "";
+      const seen = new Set<string>();
+      return (await this.inventory(repo, ref))!
+        .filter((n) => n.path.startsWith(prefix))
+        .map((n) => {
+          const path = prefix + n.path.slice(prefix.length).split("/")[0];
+          return path === n.path
+            ? n
+            : { path, type: "tree", sha: path, mode: "040000" };
+        })
+        .filter((n) => !seen.has(n.path) && seen.add(n.path));
+    },
+    async inventory(_, ref) {
       return Promise.all(
-        [...snapshot(ref)]
-          .filter(([p]) => p.startsWith(dir ? dir + "/" : ""))
-          .map(async ([path, s]) => ({
-            path,
-            type: "blob",
-            mode: "100644",
-            sha: await blobSha(s),
-          })),
+        [...snapshot(ref)].map(async ([path, s]) => ({
+          path,
+          type: "blob",
+          mode: "100644",
+          sha: await blobSha(s),
+        })),
       );
     },
     async treeIndex(repo, ref) {
       const index = new Map<string, string>();
-      for (const n of await this.tree(repo, ref)) {
+      for (const n of (await this.inventory(repo, ref))!) {
         index.set(n.path, n.sha);
         let dir = n.path;
         while (dir.includes("/")) {
@@ -221,6 +321,7 @@ export function demoProvider(): GitProvider {
         changes.push({ path, before: next.get(path) ?? null, after: null });
         next.delete(path);
       }
+      parents.set(id, s.expectedHead!);
       snapshots.set(id, next);
       logs.set(branch, [
         {
