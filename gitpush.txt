@@ -1,0 +1,190 @@
+vI read this repo’s shape and core files (README, package.json, api/git/route.ts, page.tsx, viewer.tsx, compare.ts, diff.worker.ts, sample.ts, icon.svg, layout.tsx, db/index.ts, next.config.ts, vercel.json). Here is the single self-contained prompt for it.
+You are the lead engineer on Gitpush (github.com/nickburser122/gitpush). You have full access to the repo. Read the existing code before changing anything. This document is the complete brief: context, decisions already made, verified state, known issues, target architecture and the exact order of work. Follow it in order, one phase at a time.
+
+## 1. What Gitpush is
+A browser git workspace for developers: connect a GitHub or GitLab.com repository, drop or create files, review real unified or split diffs with syntax highlighting, pick which changes to include, write a commit message and commit to a branch. No local git checkout. It has a keyboard-first, IDE-like workspace (Changes/History tabs, file list with checkboxes, diff viewer with next/previous change, command palette, single-key shortcuts) and a built-in demo workspace so it works before you connect anything.
+
+The goal is to make it as good as a real git client in the browser, not a demo. It must remain a dense, fast, professional developer tool - do NOT redesign it to be "ultra casual" or simpler. Keep the existing visual language (custom CSS in `globals.css`, green diamond mark, split/unified diff, shortcuts, command palette). What changes is depth, correctness, privacy and robustness: it should go far beyond "push" to cover the everyday GitHub/GitLab desktop actions (browse the repo, delete/rename remote files, create branches, open and merge pull/merge requests, review history with diffs, revert a commit, restore a file, compare branches), and it should be trustworthy about tokens and network behaviour.
+
+## 2. Decisions already made - do not relitigate
+- Next.js 16 App Router + React 19 + TypeScript + Tailwind 4 is fine. Keep the stack and the UI identity.
+- Git operations must be called directly from the browser to the provider APIs so the token never leaves the user's browser. Today every request goes through `/api/git` on the operator's server. That is the single biggest privacy problem in this repo. GitHub's REST/GraphQL and GitLab's API are expected to allow browser calls - verify with a real request first. If one endpoint is blocked by CORS, document it and keep a minimal proxy only for that endpoint as a last resort.
+- With direct calls the app can be a pure static export (`output: "export"`), deleting the API route and the server entirely. Prefer that. Deploy anywhere (Vercel static, Cloudflare Pages, GitHub Pages).
+- Commits must be one atomic commit per push whenever the provider allows it (GitHub: GraphQL `createCommitOnBranch` with `expectedHeadOid`; GitLab: `POST /repository/commits` with `actions[]`). Never split into multiple commits just because of an arbitrary local size rule - verify the real provider caps and only batch above them, and tell the user exactly how many commits will be made before doing it.
+- Never force-push, never rewrite history. Undo is a revert (a new commit).
+- No analytics, no telemetry, no third-party scripts, fonts or CDNs. Everything self-hosted or bundled (Inter and JetBrains Mono via @fontsource stay).
+- Tokens stay in memory only. Never localStorage, never IndexedDB, never logs, never URLs. Draft file contents may persist locally (see Phase 4).
+- File contents are untrusted. Previews are text; any HTML in the diff viewer must be proven escaped.
+- Keep the existing demo workspace working, including demo commits in the tab, and keep the live vs demo distinction obvious (`Connect repository` becomes `Sign in` options, see 7).
+- Preserve the existing strengths: split/unified diff with `pairs`/`rows`, Web Worker diff with fallback, syntax highlighting, command palette, single-key shortcuts, beforeunload guard, GitLab `last_commit_id` checks, GitHub `expectedHeadOid`.
+
+## 3. Current state (verified by reading the code)
+Stack: Next 16.4.6, React 19.2.6, TypeScript 5.9.3, Tailwind 4.1.17 (PostCSS), `diff` 9, `prismjs` 1.30, `lucide-react`, `react-icons`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`. Scripts: `dev`, `build`, `start`, `lint`, `typecheck`. No tests. `package.json` name is still `nextjs-postgresql-template`.
+Files: `src/app/page.tsx` (~1,540 lines, one client component `Home`, ~30 `useState` calls, one overlay driven by a `modal` string, commands array with shortcuts, palette merging commands + files), `src/app/viewer.tsx` (~370 lines: `Icon`, `useStats`, a module-level job queue with a single Worker and main-thread fallback, Prism via `dangerouslySetInnerHTML`), `src/app/compare.ts` (`diffLines` with 200 ms timeout, rows + pairs for split view, 2500-row cap), `src/app/sample.ts` (types `FileChange`/`Entry`, base64 helpers `encode`/`bytes`/`text` with 150 KB and fatal-UTF-8 limits, demo files and demo log), `src/app/diff.worker.ts`, `src/app/api/git/route.ts` (server proxy, ops `connect`, `log`, `inventory`, `file`, `push`), `src/app/layout.tsx`, `src/app/icon.svg`, `src/db/index.ts` + `src/db/schema.ts` (empty) + `src/app/api/health/route.ts` + `drizzle.config.json` (unused Postgres template leftovers), `next.config.ts` (empty), `vercel.json`.
+
+How it works today:
+- The client posts `{lab, repo, token, branch, op, path, head, files, title, body}` to `/api/git`. The server validates repo/head, calls GitHub (`api.github.com/repos/{repo}`) or GitLab (`gitlab.com/api/v4/projects/{enc}`), and returns JSON. Tokens pass through the operator's server on every request and are not stored.
+- `connect`: repo metadata + first 100 branches; refuses empty repositories.
+- `log`: first 30 commits of the branch, mapped to `{id, message, date, author}`.
+- `inventory` (GitHub only): recursive tree of the head, returns the path list if not truncated and under ~3.6 MB, else null.
+- `file`: one file at `head`, base64, rejects >2.8 MB and symlinks; GitLab returns `last_commit_id`.
+- `push`: GitLab verifies latest commit equals `head`, then one commit with `actions[]` (create/update/delete + `last_commit_id`). GitHub uses GraphQL `createCommitOnBranch` with `expectedHeadOid`, `additions` and `deletions`.
+- Client: `add()` compares incoming files against baselines (batch of 5; uses `inventory` to skip absent paths on GitHub), drops unchanged files, keeps `checked`, `before`, `after`, `last`, `local`. `push()` splits selected changes into batches (100 files or ~3.8 MB of base64) and makes one sequential commit per batch, removing each finished batch from the staged list. `refresh()` refetches the log and re-checks every staged file; if remote changed a file it errors and asks the user to save/discard/fetch again. Edit modal is a plain textarea; create and edit share it; "Mark for deletion" exists only inside Edit for an already staged file. History shows the last 30 commits and, for the current session only, the files of commits you made; past commits show no diff. Discard/Reset clear with no undo.
+
+What is genuinely good and must be kept: the diff pipeline (`compare` rows/pairs, split view pairing, summary mode, 200 ms timeout, 2500-row cap, 200 KB skip), worker queue with 4 s fallback, the `useStats` WeakMap cache (but see issue 11), the batching-removal logic in `push`, the GitLab head check and `last_commit_id`, GitHub `expectedHeadOid`, `refresh` refusing to clobber remote changes, `inert` on header/workspace during modals and busy, `beforeunload` guard, keyboard map (j/k, single keys, Ctrl/Cmd+Enter, Ctrl/Cmd+K), before/after upload modal with destination prefix, carry-uploaded-files-on-connect option, and the icon.
+
+## 4. Known issues - fix these, in this order
+Privacy and server
+1. Token proxy. Every provider request goes through `/api/git`; the operator's server sees the token on each call. Move git operations to the browser (verify CORS), delete the route, export statically. Also `/api/git` has no origin check, so anyone can use the deployment as a proxy with their own token; if any proxy remains, restrict to same-origin and keep it minimal.
+2. Template leftovers: `drizzle-orm`, `pg`, `dotenv`, `drizzle-kit`, `@types/pg`, `src/db/*`, `src/app/api/health/route.ts`, `drizzle.config.json`, Postgres/`DATABASE_URL` mentions in README, and the package name `nextjs-postgresql-template`. Remove them. Rename package to `gitpush`.
+3. `next.config.ts` is empty: no CSP, no security headers. Add CSP, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` (and `frame-ancestors 'none'`), `Permissions-Policy`. If static export makes Next's inline bootstrap scripts unavoidable, keep `script-src 'self' 'unsafe-inline'` only if a nonce/hash route is impossible, and say so in the README.
+4. README and connect modal must state the resulting privacy model accurately (direct calls, token in memory, what is persisted locally).
+
+Correctness and safety
+5. Path safety is weaker than it should be. `valid()` in `page.tsx` only blocks `.git`, `node_modules`, `.env*`, `.pem`, `.next`, traversal and backslash, max 350 chars. Add a shared `core/paths.ts`: block `.ssh`, `.aws`, `.gnupg`, `.npmrc`, `.netrc`, `.git-credentials`, `id_rsa|dsa|ed25519|ecdsa`, `credentials.json`, `*.key|p12|pfx|jks|keystore`, control chars and bidi control chars, leading/trailing dots and spaces on segments, and reject case-insensitive duplicate paths and file-vs-folder conflicts within the change set. Apply it everywhere (upload, drop, create, edit, rename).
+6. Add a credential-pattern scan of staged text and the commit message before pushing (private keys, `github_pat_`, `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`, `glpat-`, `AKIA`, `sk_live_`), streaming in 1 MB chunks with overlap. It is a warning with an explicit per-file override, not a hard block (developers push fixtures). Never persist the override.
+7. GitHub only checks paths, not content. Every existing staged file is downloaded via `api("file")` to diff it. Use blob SHA-1: compute `sha1("blob " + byteLength + "\0" + bytes)` with `crypto.subtle.digest` for each staged file, and extend `inventory` to return path -> blob sha (not just paths). Files whose SHA matches the remote blob are unchanged and need no download. Only fetch old content for files the user actually opens. Applies to GitLab too (tree API exposes blob ids).
+8. Error and rate-limit handling. `call` maps nothing: GitHub rate limit is 403 with `x-ratelimit-remaining: 0` and `x-ratelimit-reset`, secondary limits are 403 with `retry-after`; GitLab is 429 with `Retry-After`. Surface "wait N seconds/minutes", handle 401 (token expired/revoked) by dropping the session, 404 on repo as "not found or your token cannot see this private repository", and 422 with the first message. Never auto-retry a write.
+9. `method: data ? "POST" : "GET"` hardcodes the verb. Generalise the request layer (GET/POST/PUT/PATCH/DELETE) for branches, PRs/MRs, merges and reverts.
+10. Pagination is missing: branches stop at 100, history stops at 30. Add "Load more" for commits and a filter box for branches. Repo connect only accepts a typed `owner/repo` - add a searchable list of the user's repositories (paginated), since the token already grants listing.
+11. Performance bug: `setFiles(files.map(f => ({...f, checked})))` creates new objects, so the `WeakMap` in `useStats` misses and every checkbox click recomputes diffs for all files. Keep `checked` outside the `FileChange` identity (separate selected set, or cache key = path + before/after lengths/hash) so selection never touches diff data.
+12. `keydown` `useEffect` in `page.tsx` has no dependency array and re-subscribes every render. Fix while splitting.
+13. Empty repositories are refused (`connect` throws if no branches). Support a first commit: GitHub git data API (blob -> tree -> commit -> create ref) or `PUT /contents`; GitLab `POST /repository/commits` with a new branch. Verify what each API accepts on a truly empty repo.
+14. Verify provider limits and stop batching below them: GitHub `createCommitOnBranch` file-change cap and payload cap, GitLab commit actions cap. Batch only above the real cap, and when batching, show the count before pushing and keep remaining changes staged on partial failure (the current push already removes finished batches - keep that).
+15. "Head moved" flow: today `refresh` errors if remote changed a staged file, and push fails if the branch moved. Make both actionable: reload the new head, keep the user's staged changes, show what changed remotely since their baseline, and offer "reapply my changes on the new head" (recompute before/after and update `last`) or "discard". No silent overwrite ever.
+16. `dangerouslySetInnerHTML` with `Prism.highlight` must be proven safe: add a test file containing `<script>alert(1)</script>`, `<img onerror=...>` and template syntax; confirm output is escaped. If any path can inject, replace with a token renderer that builds React elements. Cap highlighting per line (already 1000 chars) and skip highlighting for files over 2500 diff rows.
+17. Worker `disabled` flag is permanent after one failure or the 4 s timeout; that is acceptable as a fallback but reset it when the file changes and never leave the viewer stuck on "Comparing…" (ensure a resolved null path).
+18. `viewer.tsx` extension detection uses `path.split(".").pop()` on full paths and `Icon` uses the file name without lowercasing; unify into a small `core/fileKind.ts` (extension, language, icon, binary guess).
+19. Unsaved edits in the Edit modal are lost if the dialog closes without "Review changes"; prompt before closing when the draft differs from the original. "Mark for deletion" has no confirmation; add one that says it deletes the remote file when pushed.
+20. Accessibility: dialog lacks `aria-modal`, focus trap and focus return; run a quick pass (role, aria-modal, initial focus, Esc, focus restore). `beforeunload` guard is good - keep.
+
+Scale
+21. `page.tsx` (~50 KB) and `viewer.tsx` (~10 KB) are monoliths. Split as in 5.
+
+## 5. Target architecture
+Keep Next.js as the build/dev server, but the app becomes a client-only static export (`output: "export"`), no API routes, no database.
+
+```
+src/
+  app/            layout.tsx, page.tsx (renders <Workspace/>), globals.css, icon.svg, icon.png, manifest.webmanifest
+  core/           pure TS, no DOM beyond Web Crypto, unit-tested
+    paths.ts      allowed()/valid(), case and file/folder conflict detection
+    sha.ts        git blob SHA-1 via crypto.subtle
+    base64.ts     TextEncoder/bytes/encode helpers, chunked decode, UTF-8 validation, size caps
+    diff.ts       moved compare.ts + summary mode + change stats
+    secrets.ts    credential pattern scan
+    fileKind.ts   extension -> language, icon, binary heuristic
+    types.ts      FileChange, Entry, Account, ChangeSet
+  providers/
+    types.ts      GitProvider interface
+    http.ts       request(method, url, {token, body}): auth headers, error + rate-limit mapping, timeout, no-store, credentials omit, redirect error
+    github.ts     REST + GraphQL adapter
+    gitlab.ts     REST adapter
+    demo.ts       local demo adapter implementing the same interface over `sample.ts`
+    index.ts      getProvider(provider, token)
+  state/
+    useWorkspace.ts  reducer for files/selection/history/account; no provider calls inside
+    useStats.ts      stats cache keyed by content identity
+    drafts.ts        IndexedDB (Phase 4)
+  ui/
+    Header, RepoMenu, BranchMenu, ChangesPanel, HistoryPanel, Composer, DiffViewer, Icon,
+    CommandPalette, dialogs/ (Connect, Upload, EditFile, Confirm, Settings, Shortcuts, Review), Toast, Dialog (focus trap)
+```
+
+`GitProvider` interface (ui and state never call `fetch` and never branch on GitHub vs GitLab):
+`listRepos(page)` -> `{name, defaultBranch, private}[]` with `hasMore`; `repoInfo(repo)`; `branches(repo, page, query)`; `head(repo, branch)` -> sha or null on empty repo; `tree(repo, ref, dir?)` -> entries `{path, type, sha, size?}` lazily per directory; `treeIndex(repo, ref)` -> `Map<path, sha>` (fast path: recursive tree, returns null if truncated); `readFile(repo, ref, path)` -> `{base64, sha, lastCommitId?}` with size cap; `commit(repo, branch, {expectedHead, message, title, body, upserts: {path, base64}[], deletions: string[], bases?: Map<path, lastCommitId>})` -> `{id, url}`; `createBranch(repo, name, fromSha)`; `commits(repo, branch, page)` -> `{entries, hasMore}`; `commitDetail(repo, sha)` -> files with status before/after; `compare(repo, base, head)`; `createProposal({repo, source, target, title, body})`, `listProposals(repo, state)`, `getProposal(repo, id)`, `mergeProposal(repo, id, method)`, `closeProposal(repo, id)`; `revertCommit(repo, sha, branch)`. Every method returns plain data or throws a user-readable Error.
+
+Efficiency rules:
+- Never download the whole repo. `treeIndex` only when it fits (GitHub recursive tree non-truncated; GitLab recursive tree paginated) and only to answer "does this path exist and what is its blob sha". Otherwise lazy per-directory expansion.
+- Unchanged detection by blob SHA (no downloads). Old content fetched only to show a diff the user asked for; cache blobs in memory by sha, bounded (e.g. 200 entries, small text only).
+- Diff and SHA in workers (reuse the existing queue; a second worker or same pool for hashing big files).
+- Bounded parallelism (4-6) for per-file requests.
+- One commit per provider call. Parallel blob fetches where the API requires them (GitLab `last_commit_id` per existing file: fetch in parallel, not one by one).
+- Keep base64 as a single string per file for the API payload; do not hold N copies.
+
+## 6. Provider API plan (verify each statement with a real request before relying on it)
+- GitHub commit: keep GraphQL `createCommitOnBranch` (atomic, one call, supports additions + deletions + `expectedHeadOid`). Verify it works from a browser (CORS) with a fine-grained PAT ("Contents: Read and write"). If GraphQL is not browser-callable, do not fall back to a token proxy: use the REST git data API (GET ref -> GET commit -> POST blobs -> POST tree with `base_tree` -> POST commit -> PATCH ref non-force) for adds/updates, and for deletions build a tree without those paths; if that is not feasible for large trees, say so and require a new branch instead of a partial commit. Verify whether `createCommitOnBranch` can create a missing branch (if yes, "commit to a new branch" is one call).
+- GitHub listing/diff: `GET /repos/{o}/{r}/compare/{base}...{head}` gives per-file status, additions, deletions, patch - use it for history details and branch comparison (with a file-count cap and message for large compares).
+- GitLab commit: `POST /projects/:id/repository/commits` with `actions[]`, `last_commit_id` on update/delete, `start_branch` for a new branch, `force=false` always.
+- GitLab diff: `GET /projects/:id/repository/compare?from=&to=` for history details and branch compare. Commit history: `GET /repository/commits?ref_name=&page=` with `x-next-page`. Files: `GET /repository/files/:path?ref=` returns base64 + `last_commit_id`.
+- GitLab branches: `POST /repository/branches`. MRs: `POST /merge_requests`, `GET /merge_requests?state=opened`, `PUT /merge_requests/:iid/merge`, `PUT /merge_requests/:iid` (state_event=close).
+- GitHub PRs: `POST /pulls`, `GET /pulls?state=open`, `GET /pulls/:number` (mergeable, checks), `PUT /pulls/:number/merge` (method merge/squash), `PATCH /pulls/:number` (state=closed). Revert: build the inverse change set from compare and commit with GraphQL (GitHub has no revert endpoint).
+- Report what you verified against real APIs.
+
+## 7. Sign-in
+The workspace stays PAT-first, because the audience is developers, but make it first-class and add true sign-in:
+- GitHub: fine-grained PAT (the dialog already explains it) - add a prefilled link to `https://github.com/settings/personal-access-tokens/new`, a scopes checklist (Contents: Read and write; Pull requests: Read and write for Phase 2), and say plainly that a classic token with `repo` also works. Optional, after everything else: GitHub App sign-in through a tiny stateless token-exchange Worker, so users pick exactly which repos to grant. Verify the token endpoint cannot be called from a browser before designing anything around GitHub OAuth.
+- GitLab.com: OAuth 2.0 Authorization Code + PKCE, public client, pure static (authorize `https://gitlab.com/oauth/authorize`, token `https://gitlab.com/oauth/token`, scopes `read_api write_repository`, random `state` + `code_verifier` in sessionStorage, cleared after use, redirect back to the app origin). Keep PAT as "Advanced". Add the token host to CSP `connect-src`.
+- "Sign in" opens a dialog with: GitHub / GitLab toggle, the sign-in button where available, repo + token fields for the manual path, and the explicit privacy statement (token kept in memory, sent only to that provider's API).
+- Tokens: memory only; optional "remember until I close this tab" in sessionStorage. On 401 drop the account and reopen sign-in.
+
+## 8. Privacy
+- Direct browser calls only. No server, no database, no logs of tokens or payloads. No third-party requests at runtime (self-hosted fonts only; `react-icons`/`lucide` are bundled).
+- CSP: `default-src 'self'`; `connect-src 'self' https://api.github.com https://gitlab.com` (+ the Worker origin if added); `img-src 'self' data:`; `font-src 'self'`; `object-src 'none'`; `base-uri 'none'`; `form-action 'none'`; `frame-ancestors 'none'`. Script/style directives depend on what static Next emits - keep them as tight as the build allows and document the reason for any inline allowance.
+- README privacy section: what is sent where, what is stored locally (Phase 4 drafts in IndexedDB, connection never), what the demo does, how to clear everything.
+- Keep `Cache-Control`/`no-store` semantics: no service worker caching of API responses.
+
+## 9. Icon and brand
+The current mark (green rotated diamond `#54ebbe`, dark up-arrow path `M17 32V10m-6 6 6-6 6 6m-6 11 10-6`, branch node circle at `(27,21)` r 3.8, dark `#09171b` strokes, 40x40 viewBox) is already abstract, git-based and on-brand. Keep it; do not redesign. Fix the duplication: it is inlined in `page.tsx` and also in `src/app/icon.svg`. Extract one `ui/Mark.tsx` (inline SVG, currentColor-aware where possible), keep `icon.svg` as the favicon generated from the same paths, add `icon.png` (180px, solid background, no transparency dependence) for touch, `manifest.webmanifest` (name Gitpush, short_name Gitpush, theme/background colours, icons), and check legibility at 16px on light and dark. Update `layout.tsx` metadata (title, description, `icons`, `themeColor`, referrer). No service worker yet.
+
+## 10. UX rules (professional workspace - keep it dense and keyboard-first)
+- Keep the layout: top bar with repo / branch selectors and Fetch origin, Changes/History tabs, left list with checkboxes and status letters, right reviewer, bottom composer, bottom status footer with totals. Keep split/unified toggle, wrap, code size setting, command palette and every existing shortcut. New shortcuts must appear in the shortcuts dialog and palette (avoid single-key conflicts with typing; ignore when target is input/textarea/select).
+- Every write shows a review before it happens: exact repo, branch, files added/updated/deleted, and whether the commit goes to the current branch or a new one.
+- Plain but precise wording. Git terms are fine here ("commit", "branch", "pull request"), but each error says what happened and what to do next, with no raw provider JSON or status codes in the headline.
+- Destructive actions (discard, delete remote file, reset, disconnect with staged work) confirm once, state whether it is recoverable, and never lose more than the action named.
+- History must be real: any commit (not just this session's) opens with its file list and diffs from the API; session commits reuse their in-memory changes as a cache.
+- Works on mobile (390px): the existing list -> detail drill-down with the back button works; new views must keep that pattern.
+- Demo workspace stays the default when not connected and simulates every new action (including a fake PR merge) so the tool is explorable without a token.
+
+## 11. Roadmap - build in this exact order
+Stop at the end of each phase, report, and wait for approval before the next.
+
+Phase 0 - Foundations, privacy, safety net (no new screens):
+- Remove template leftovers and rename package to `gitpush`.
+- Split into `core/`, `providers/`, `state/`, `ui/` as in section 5. Move `compare.ts` to `core/diff.ts`, `sample.ts` helpers to `core/base64.ts`, demo data to `providers/demo.ts`.
+- Implement `http.ts` + `GitProvider` with `github.ts`, `gitlab.ts`, `demo.ts`. First prove browser CORS with a real request for: GitHub REST, GitHub GraphQL, GitLab REST. Report results.
+- Move all operations client-side. If both providers' needed endpoints are callable from the browser, delete `api/git/route.ts`, set `output: "export"`, delete Postgres/drizzle. If something is blocked, report exactly which endpoint and keep the smallest possible proxy for it only.
+- Fix issues 3-20 from section 4 (headers/CSP, path safety, secret scan warning, SHA-based unchanged detection with `treeIndex` returning sha, error/rate-limit mapping, HTTP verbs, pagination basics, stats cache bug, keydown effect, empty repo first commit, provider caps verification, head-moved flow foundation, Prism escaping test, fileKind, edit-modal guards, accessibility pass).
+- Add vitest. Tests: paths, sha (known blobs: empty file `e69de29bb2d1d6434b8b29ae775ad8c2e48c5391`, "hello\n"), base64 chunking and UTF-8 limits, diff rows/pairs/summary, secret scan, GitHub payload builder, GitLab actions builder, demo adapter commit.
+- `lint`, `typecheck`, `test`, `build` all pass. README updated for the new privacy model.
+- Acceptance: identical visible behaviour, demo works, connecting to a real repo makes zero requests to any Gitpush-origin server, existing shortcuts work.
+
+Phase 1 - Real repository workspace (beyond push):
+- Repository tab (alongside Changes in the left panel, or a third tab "Files"): lazy directory tree of the selected branch. Expand folders on demand, open a remote file in the viewer (text preview, binary notice with size), with per-file actions: Delete (marks a staged deletion, confirmed, reversible by unticking), Rename (staged as new path + deletion of old), Copy path, Download.
+- Staged list shows status N/C/D and "Unchanged" files from the index are excluded automatically without download. Deletions for untouched remote files flow through the same review and commit.
+- Review dialog: grouped Added / Updated / Deleted with +/- totals, one atomic commit.
+- Acceptance: browse a real repo, delete a remote file, rename one, edit a staged file, commit all as one commit on GitHub and on GitLab.
+
+Phase 2 - Branches and pull/merge requests:
+- Branch menu: search, "New branch from current head", switch with the existing unsaved-work guard. Branch selector works with 100+ branches.
+- "Propose changes": from the composer, a second action that commits to a new branch and opens a PR/MR with title (commit summary) and description (body), as one guided flow. Target branch defaults to the repo default branch.
+- Proposals panel: list open PRs/MRs for the repo; open one to see title, source -> target, mergeable state and check status when cheap; actions Merge (merge / squash choice), Close. Re-fetch state before merging and surface conflicts plainly ("N files conflict - resolve on GitHub/GitLab" with link) rather than guessing.
+- Acceptance: from staged changes to a merged PR/MR on both providers in the browser.
+
+Phase 3 - Real history and undo:
+- Commit list paginated with "Load more"; every commit opens with its file list and diffs from `commitDetail` (GitHub compare, GitLab compare or commit diff), capped with a clear notice for huge commits. Session commits still work instantly from memory.
+- Revert: "Revert this commit" creates a new commit on the current branch that undoes it (GitHub: inverse change set from compare; GitLab: `POST /commits/:sha/revert` with `branch`), confirmed with wording that history is not erased.
+- Restore a file from a past commit (stage its old content as an update).
+- Compare branches: pick base and head, see the same diff viewer over `compare`.
+- Acceptance: revert an old commit generated outside the app on both providers, with a clear review.
+
+Phase 4 - Editor, drafts, sign-in completion:
+- CodeMirror 6 for the Edit/Create modal and inline edit of a staged file: real editor with line numbers, search, basic undo; "Review changes" computes the diff against the baseline as now. Load it dynamically so the main bundle stays lean.
+- Persist staged changes and unsaved editor drafts in IndexedDB keyed `gitpush-v1` (files as base64, per provider/repo/branch), debounced, restored on load with a "Restore your work?" offer; never the token; cleared by "Reset workspace". Update README (it currently promises reload clears everything - change that deliberately and say exactly what is stored). Clear this store on disconnect if the user chose to.
+- Conflict flow polish: when head moved or remote file changed, show a summary of remote changes and "reapply my changes" as in issue 15.
+- GitLab OAuth PKCE sign-in, GitHub repo picker improvements, and (optional, only if the Worker is trivial and stateless) GitHub App sign-in. Third provider (Gitea/Codeberg) as another adapter only if it drops in without touching the UI.
+- PWA install and offline shell only if it does not weaken the CSP or privacy posture; no caching of API responses.
+- Acceptance: edit a file in CodeMirror over 500 lines smoothly, reload restores staged changes, sign in to GitLab without a token.
+
+## 12. Constraints and quality bar
+- TypeScript strict. No `any` in `core/` or `providers/`. No provider-specific branches outside `providers/`.
+- Never log tokens, never put them in URLs, localStorage or IndexedDB. The demo adapter must never make network requests.
+- Every push is one atomic commit per provider unless the provider cap forces batching, and the user is told first.
+- Pure logic in `core/` and payload builders in `providers/` are unit-tested. Do not chase coverage on JSX.
+- New dependencies need a one-line justification. Pre-approved: vitest; CodeMirror 6 packages in Phase 4. Nothing else without asking. Remove `diff` only if you replace it with a tested in-house diff; otherwise keep it.
+- Keep `globals.css` design tokens and look. Refactors must not change the rendered design. If you touch CSS, verify at desktop and 390px mobile.
+- Do not weaken existing protections (head checks, `last_commit_id`, refresh refusing to clobber, beforeunload, demo/live distinction) to make a feature easier.
+- If an API behaviour is uncertain, test it with a real request and report the result rather than guessing. Update the README at the end of each phase (features, setup, privacy, limits, remaining work).
+
+## 13. Start now
+Do Phase 0 completely. Then stop and report: the CORS verification results for GitHub REST, GitHub GraphQL and GitLab REST; whether the app became a pure static export; files created/moved/deleted; what provider limits you confirmed; test, lint, typecheck and build results; anything you decided differently from this brief and why. keep the phases that is done and don't stop until it's fully done.
