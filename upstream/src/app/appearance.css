@@ -1,0 +1,45 @@
+:root[data-theme=dark] { color-scheme:dark }
+:root[data-theme=light] {
+  color-scheme:light;
+  --bg:#f6f8fa;
+  --panel:#fff;
+  --line:#d5dee6;
+  --muted:#586779;
+  --accent:#087453;
+  --ink:#172434;
+  --hover:#edf2f7;
+  --tint:#dcf6ed;
+  & * {scrollbar-color:#b6c3d1 transparent}
+  & :is(body,.brand,.chosen,.line,label,.dialog > button:not(.primary),.review,.back,.command,.secondary,.providers button,.target,.toast,.menu) {color:var(--ink)}
+  & :is(header,.viewer,.menu,.toast,.secondary,.providers button,.command,.switch button.active,.providers .active) {background:white;border-color:var(--line);box-shadow:0 1px 4px #14213a13}
+  & :is(.listhead,.filebar,.switch,.target,.tab b,.divider) {background:var(--hover)}
+  & :is(.selector svg:last-child,.branch svg,.icon,.fetch,.focus small,.composer>div>svg,.crumb span,.secondary svg:last-child,p,.palette kbd,.numbers,.token.comment) {color:var(--muted)}
+  & :is(button:hover,a:hover,nav .chosen,footer button:not(.icon),.branch .selector svg:first-child,.target svg) {color:var(--accent)}
+  & :is(.menu button,.icon,.row,.entry,.command,.secondary,.providers button):hover {background:var(--hover)}
+  & :is(.chosen b,.entry.focus,.row.focus,.palette .highlight,.palette button:hover,.providers button.active) {background:var(--tint);color:var(--accent)}
+  & :is(input,textarea,select) {color:var(--ink);background:white;border-color:var(--line)}
+  & :is(input,textarea,select):focus {border-color:var(--accent)}
+  & :is(input,textarea)::placeholder {color:var(--muted)}
+  & .M {background:#fff1d0;color:#854000}
+  & .A {background:#dcf6ed;color:#096343}
+  & .D {background:#ffe6ea;color:#aa2036}
+  & :is(.primary,.primary:hover,.composer .primary,.uploadgroup,.uploadgroup button,.box.checked,.box.checked:hover,.composer kbd) {color:white;background:#087453;border-color:#087453}
+  & :is(.primary,.uploadgroup button):hover {background:#075f46;color:white}
+  & .dropzone {color:#effff9;--accent:#54ebbe}
+  & :is(.hunk,.hunk button) {background:#e9f3fc;color:#235786}
+  & .hunk button:hover {background:#c9e4fb}
+  & .add {background:#e5faed}
+  & .del {background:#ffebed}
+  & .add .numbers {background:#c9f2d8;color:#096343}
+  & .del .numbers {background:#ffd6da;color:#992136}
+  & :is(em,.add b) {color:#096343}
+  & :is(strong,.del b) {color:#aa2036}
+  & .token:is(.keyword,.boolean,.tag) {color:#7728a4}
+  & .token:is(.string,.attr-value) {color:#08603f}
+  & .token:is(.function,.class-name) {color:#1549aa}
+  & .token:is(.operator,.attr-name) {color:#115b77}
+  & .token.punctuation {color:#39485e}
+  & .token:is(.number,.property) {color:#913f0c}
+  & .palette kbd {border-color:var(--line)}
+  & input[type=file]::file-selector-button {background:var(--tint);color:var(--accent)}
+}

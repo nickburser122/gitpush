@@ -1,0 +1,3 @@
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');let theme='system';try{theme=localStorage.getItem('gitpush.theme')||theme}catch{}
+function applyTheme(mode){theme=['dark','light','system'].includes(mode)?mode:'system';document.documentElement.dataset.theme=theme==='system'?(systemTheme.matches?'dark':'light'):theme;try{localStorage.setItem('gitpush.theme',theme)}catch{}}
+applyTheme(theme);systemTheme.onchange=()=>applyTheme(theme)
