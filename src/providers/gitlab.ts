@@ -130,6 +130,7 @@ export function gitlab(token: string): GitProvider {
         message: string;
         author_name: string;
         committed_date: string;
+        parent_ids?: string[];
       }>(
         base(repo) +
           `/commits?ref_name=${enc(branch)}&per_page=30&page=${page}`,
@@ -142,6 +143,7 @@ export function gitlab(token: string): GitProvider {
           message: c.message,
           author: c.author_name,
           date: c.committed_date,
+          parents: c.parent_ids,
         })),
         hasMore,
       };

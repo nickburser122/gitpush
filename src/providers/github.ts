@@ -22,6 +22,7 @@ const meta = (m: Meta) => ({
 type Commit = {
   sha: string;
   commit: { message: string; author: { name: string; date: string } };
+  parents?: { sha: string }[];
 };
 type Content = {
   encoding: string;
@@ -136,8 +137,9 @@ export function github(token: string): GitProvider {
           30,
         );
         return {
-          entries: entries.map(({ sha, commit: c }) => ({
+          entries: entries.map(({ sha, commit: c, parents }) => ({
             id: sha,
+            parents: parents?.map((p) => p.sha),
             message: c.message,
             author: c.author.name,
             date: c.author.date,

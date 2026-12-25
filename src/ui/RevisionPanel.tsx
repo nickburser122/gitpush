@@ -2,7 +2,13 @@ import { Choice } from "./Choice";
 import { useEffectEvent, useEffect, useState } from "react";
 import { Expired } from "@/providers/http";
 import type { Entry, FileChange } from "@/core/types";
-import { revision, inverse, readDelta, type Revision } from "@/state/history";
+import {
+  openRevision,
+  preload,
+  inverse,
+  readDelta,
+  type Revision,
+} from "@/state/history";
 import type { Input } from "@/state/staging";
 import type { Context } from "./Repository";
 import Viewer from "./DiffViewer";
@@ -11,6 +17,7 @@ export function RevisionPanel({
   repo,
   tip,
   commit,
+  older,
   base,
   notify,
   expire,
@@ -21,6 +28,7 @@ export function RevisionPanel({
 }: Context & {
   tip: string;
   commit: Entry;
+  older?: Entry;
   base?: string;
   stage: (items: Input[], title?: string) => Promise<void>;
   split: boolean;
@@ -33,25 +41,30 @@ export function RevisionPanel({
     ),
     [error, setError] = useState("");
   const onExpired = useEffectEvent(expire);
-  useEffect(() => {
-    let active = true;
-    revision(provider, repo, commit.id, base)
-      .then((r) => {
-        if (active) {
+  const parents = commit.parents?.join(" ");
+  useEffect(
+    () =>
+      openRevision(
+        provider,
+        repo,
+        commit.id,
+        base,
+        parents?.split(" ").filter(Boolean),
+        (r) => {
           setRev(r);
           setFile(undefined);
-        }
-      })
-      .catch((e) => {
-        if (active) {
+        },
+        (e) => {
           if (e instanceof Expired) onExpired();
-          else setError(e.message);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [provider, repo, commit.id, base]);
+          else setError(e instanceof Error ? e.message : String(e));
+        },
+      ),
+    [provider, repo, commit.id, base, parents],
+  );
+  const next = base ? undefined : older?.parents?.[0];
+  useEffect(() => {
+    if (rev) void preload(provider, repo, next);
+  }, [provider, repo, rev, next]);
   const row = rev?.rows[i];
   useEffect(() => {
     if (!rev || !row) return;

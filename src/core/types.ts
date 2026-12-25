@@ -13,6 +13,7 @@ export type Entry = {
   message: string;
   date: string;
   author: string;
+  parents?: string[];
   changes?: FileChange[];
 };
 export type ChangeSet = {

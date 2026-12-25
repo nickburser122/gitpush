@@ -260,7 +260,12 @@ export function demoProvider(): GitProvider {
       return pageOf([...new Set([...demo.branches, ...logs.keys()])]);
     },
     async commits(_, branch) {
-      return pageOf(logs.get(branch) ?? initialLog);
+      return pageOf(
+        log(branch).map((c) => ({
+          ...c,
+          parents: parents.has(c.id) ? [parents.get(c.id)!] : [],
+        })),
+      );
     },
     async head(_, branch) {
       return (logs.get(branch) ?? initialLog)[0].id;

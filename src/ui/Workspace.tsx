@@ -1217,6 +1217,7 @@ export default function Workspace() {
                       comparison ? comparison.base + comparison.head : commit.id
                     }
                     tip={tip!}
+                    older={entries[entry + 1]}
                     commit={
                       comparison
                         ? {

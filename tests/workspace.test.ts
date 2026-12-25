@@ -3,7 +3,13 @@ import { demo, demoProvider, initialLog } from "../src/providers/demo";
 import { github } from "../src/providers/github";
 import { gitlab } from "../src/providers/gitlab";
 import { encode } from "../src/core/base64";
-import { revision, inverse, readDelta } from "../src/state/history";
+import {
+  revision,
+  inverse,
+  readDelta,
+  preload,
+  openRevision,
+} from "../src/state/history";
 import { draftKey, safeDraft, type Draft } from "../src/state/drafts";
 import { stage, payload } from "../src/state/staging";
 import { HeadMoved } from "../src/providers/types";
@@ -175,4 +181,136 @@ it("keeps branch drafts separate and avoids saving credential-shaped content", (
     }),
   ).toBe(false);
   expect(draftKey(demo)).not.toBe(draftKey({ ...demo, branch: "feature/new" }));
+});
+
+const node = (sha: string) => ({
+  path: "file",
+  type: "blob",
+  mode: "100644",
+  sha,
+});
+function hub(fail: string[] = []) {
+  const log = Array.from({ length: 14 }, (_, i) => ({
+    sha: "c" + i,
+    commit: { message: "m" + i, author: { name: "a", date: "" } },
+    parents: i < 13 ? [{ sha: "c" + (i + 1) }] : [],
+  }));
+  const fn = vi.fn(async (url: string, _init: RequestInit) => {
+    if (url.includes("/commits?")) return Response.json(log);
+    const sha = /\/git\/trees\/(\w+)/.exec(url)?.[1];
+    if (!sha) throw Error("Unexpected request " + url);
+    const i = fail.indexOf(sha);
+    if (i !== -1) {
+      fail.splice(i, 1);
+      return Response.json({ message: "down" }, { status: 500 });
+    }
+    return Response.json({ tree: [node(sha)], truncated: false });
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+async function history(fail?: string[]) {
+  const fn = hub(fail),
+    p = github("fixture"),
+    { entries } = await p.commits(repo, "main", 1);
+  fn.mockClear();
+  const open = (i: number) =>
+    revision(p, repo, entries[i].id, undefined, entries[i].parents);
+  return { fn, p, entries, open };
+}
+it("opens a commit with two requests", async () => {
+  const { fn, open } = await history();
+  expect((await open(0)).base).toBe("c1");
+  expect(fn).toHaveBeenCalledTimes(2);
+});
+it("opens the next older commit with one request without preload", async () => {
+  const { fn, open } = await history();
+  await open(0);
+  fn.mockClear();
+  await open(1);
+  expect(fn).toHaveBeenCalledTimes(1);
+});
+it("opens the next older commit with no request after preload", async () => {
+  const { fn, p, entries, open } = await history();
+  await open(0);
+  await preload(p, repo, entries[1].parents![0]);
+  fn.mockClear();
+  await open(1);
+  expect(fn).not.toHaveBeenCalled();
+});
+it("reopens a seen commit with no request", async () => {
+  const { fn, open } = await history();
+  await open(0);
+  fn.mockClear();
+  await open(0);
+  expect(fn).not.toHaveBeenCalled();
+});
+it("loads only the final commit when passing over ten quickly", async () => {
+  vi.useFakeTimers();
+  try {
+    const { fn, p, entries } = await history();
+    const done = vi.fn(),
+      fail = vi.fn();
+    let cancel = () => {};
+    for (const entry of entries.slice(0, 10)) {
+      cancel();
+      cancel = openRevision(
+        p,
+        repo,
+        entry.id,
+        undefined,
+        entry.parents,
+        done,
+        fail,
+      );
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(fn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done.mock.calls[0][0].head).toBe("c9");
+    expect(fail).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("tries a failed tree request again", async () => {
+  const { fn, open } = await history(["c1"]);
+  await expect(open(0)).rejects.toThrow(/down/);
+  fn.mockClear();
+  expect((await open(0)).rows).toHaveLength(1);
+  expect(fn).toHaveBeenCalledTimes(1);
+});
+it("shares trees in flight, never preloads beside a load and keeps twelve", async () => {
+  const { fn, p, open } = await history();
+  const loads = [open(0), open(0)];
+  await preload(p, repo, "c5");
+  await Promise.all(loads);
+  expect(fn).toHaveBeenCalledTimes(2);
+  for (let i = 2; i < 13; i++) await preload(p, repo, "c" + i);
+  fn.mockClear();
+  await preload(p, repo, "c0");
+  expect(fn).not.toHaveBeenCalled();
+  await preload(p, repo, "c1");
+  expect(fn).toHaveBeenCalledTimes(1);
+});
+it("handles a first commit, a merge and a branch comparison", async () => {
+  const { fn, p } = await history();
+  const first = await revision(p, repo, "c13", undefined, []);
+  expect([first.base, first.merge, first.rows.length]).toEqual([
+    undefined,
+    false,
+    1,
+  ]);
+  const merge = await revision(p, repo, "c2", undefined, ["c3", "c9"]);
+  expect([merge.base, merge.merge]).toEqual(["c3", true]);
+  const compared = await revision(p, repo, "c4", "c8");
+  expect([compared.base, compared.merge]).toEqual(["c8", false]);
+  expect(fn.mock.calls.every(([url]) => url.includes("/git/trees/"))).toBe(true);
+});
+it("reads GitLab parents from the commit list", async () => {
+  api([{ id: "b", parent_ids: ["a"] }]);
+  const { entries } = await gitlab("fixture").commits(repo, "main", 1);
+  expect(entries[0].parents).toEqual(["a"]);
 });
