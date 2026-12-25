@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { github } from "../src/providers/github";
+import { github, githubInput } from "../src/providers/github";
 import { gitlab } from "../src/providers/gitlab";
 import type { ChangeSet } from "../src/core/types";
 import { HeadMoved } from "../src/providers/types";
@@ -30,6 +30,12 @@ it("initializes GitHub with a single PUT and no proxy", async () => {
       redirect: "error",
     }),
   );
+});
+it("names the GitHub branch with exactly repository and branch", () => {
+  expect(githubInput(repo, branch, s).branch).toStrictEqual({
+    repositoryNameWithOwner: repo,
+    branchName: branch,
+  });
 });
 it("issues one GraphQL write with 105 changes", async () => {
   const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(

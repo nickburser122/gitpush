@@ -1,0 +1,39 @@
+name: ci
+on:
+  push:
+    branches-ignore: ["gitpush-ci/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: test -f out/index.html
+  live:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run test:live
+        env:
+          LIVE_TOKEN: ${{ github.token }}
+          LIVE_REPO: ${{ github.repository }}
+          LIVE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
