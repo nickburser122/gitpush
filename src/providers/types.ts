@@ -63,6 +63,22 @@ export class HeadMoved extends Error {
     super("Branch changed. Fetch origin and review before committing.");
   }
 }
+export class BranchProtected extends Error {
+  constructor() {
+    super("This branch only accepts reviewed changes.");
+  }
+}
+export function proposalBranch(title: string, now = new Date()) {
+  const words = title
+    .toLowerCase()
+    .replace(new RegExp("[^\\p{L}\\p{M}\\p{N}]+", "gu"), "-");
+  const slug = Array.from(words)
+    .slice(0, 40)
+    .join("")
+    .replace(/^-+|-+$/g, "");
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `push/${slug || "changes"}-${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`;
+}
 export async function pool<T, U>(items: T[], fn: (item: T) => Promise<U>) {
   const output: U[] = [];
   for (let i = 0; i < items.length; i += 5)

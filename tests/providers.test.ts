@@ -2,7 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { github, githubInput } from "../src/providers/github";
 import { gitlab } from "../src/providers/gitlab";
 import type { ChangeSet } from "../src/core/types";
-import { HeadMoved } from "../src/providers/types";
+import {
+  BranchProtected,
+  HeadMoved,
+  proposalBranch,
+} from "../src/providers/types";
+import { execFileSync } from "node:child_process";
 const s: ChangeSet = {
   expectedHead: null,
   title: "Initial",
@@ -228,4 +233,46 @@ it("rejects changed GitLab metadata without any write", async () => {
   ).rejects.toThrow(/baseline/);
   expect(f).toHaveBeenCalledTimes(1);
   expect(f.mock.calls[0][1]?.method).toBe("HEAD");
+});
+
+const refused = (message: string, type = "FORBIDDEN") =>
+  vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ errors: [{ type, message }] }));
+const push = () =>
+  github("fixture").commit(repo, branch, { ...s, expectedHead: "old" });
+
+it.each([
+  "Protected branch update failed for refs/heads/main.",
+  "Repository rule violations found\n\nChanges must be made.",
+  "Changes must be made through a pull request.",
+  'Required status check "check" is expected.',
+  "You're not authorized to push to this branch.",
+])("reports a protected branch after one write: %s", async (message) => {
+  const f = refused(message);
+  await expect(push()).rejects.toBeInstanceOf(BranchProtected);
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
+it("checks for a moved head before protection", async () => {
+  refused("Protected branch update failed", "STALE_DATA");
+  await expect(push()).rejects.toBeInstanceOf(HeadMoved);
+});
+
+it.each([
+  ["Fix the login page", "push/fix-the-login-page-0305-0907"],
+  ["  ..a//b~^:?*[\\ @{x}.lock. ", "push/a-b-x-lock-0305-0907"],
+  ["修复登录错误", "push/修复登录错误-0305-0907"],
+  ["Исправить вход", "push/исправить-вход-0305-0907"],
+  ["हिन्दी", "push/हिन्दी-0305-0907"],
+  ["!!! 🎉", "push/changes-0305-0907"],
+  [
+    "word ".repeat(30),
+    "push/word-word-word-word-word-word-word-word-0305-0907",
+  ],
+])("suggests a valid branch for %j", (title, name) => {
+  expect(proposalBranch(title, new Date(2026, 2, 5, 9, 7))).toBe(name);
+  expect(() =>
+    execFileSync("git", ["check-ref-format", "--branch", name]),
+  ).not.toThrow();
 });

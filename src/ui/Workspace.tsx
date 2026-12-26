@@ -37,7 +37,12 @@ import type { Account } from "../core/types";
 import { getProvider, service } from "../providers";
 import { demo, initialLog, sample } from "../providers/demo";
 import { Expired } from "../providers/http";
-import { HeadMoved, type GitProvider } from "../providers/types";
+import {
+  HeadMoved,
+  BranchProtected,
+  proposalBranch,
+  type GitProvider,
+} from "../providers/types";
 
 import { Confirm, Conflict, type Rebase } from "./dialogs/Confirm";
 import { Dialog } from "./Dialog";
@@ -197,6 +202,13 @@ export default function Workspace() {
           }
           setError("Branch moved. Close and fetch origin before retrying.");
         }
+        return;
+      }
+      if (e instanceof BranchProtected) {
+        showProposal(acc.branch, proposalBranch(title));
+        setError(
+          `${acc.branch} only accepts reviewed changes. Nothing was lost.`,
+        );
         return;
       }
       const msg = e instanceof Error ? e.message : "Request failed";
@@ -558,6 +570,12 @@ export default function Workspace() {
       open("Requests");
     });
   }
+  function showProposal(into: string, name: string) {
+    setTarget(into);
+    setBranchName(name);
+    setProposal(true);
+    open("Propose changes");
+  }
   function startProposal() {
     if (expired) return open("Sign in");
     if (!tip || !title.trim() || !selected.length)
@@ -565,10 +583,7 @@ export default function Workspace() {
         "Select changes, enter a summary and start from an existing branch.",
       );
     run("Finding target", async () => {
-      setTarget((await provider.repoInfo(acc.repo)).defaultBranch);
-      setBranchName("");
-      setProposal(true);
-      open("Propose changes");
+      showProposal((await provider.repoInfo(acc.repo)).defaultBranch, "");
     });
   }
   function checkBranch() {

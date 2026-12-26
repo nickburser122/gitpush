@@ -3,8 +3,8 @@ import { encode } from "../../src/core/base64";
 import { blobSha } from "../../src/core/sha";
 import type { ChangeSet } from "../../src/core/types";
 import { github } from "../../src/providers/github";
-import { request } from "../../src/providers/http";
-import { HeadMoved } from "../../src/providers/types";
+import { ProviderError, request } from "../../src/providers/http";
+import { BranchProtected, HeadMoved } from "../../src/providers/types";
 
 function env(name: string) {
   const value = process.env[name];
@@ -88,4 +88,33 @@ it("lands 194 changes as one commit and refuses a stale head", async () => {
       if (created) throw error;
     });
   }
+});
+
+it("is refused by protected-check without moving it", async () => {
+  const repo = env("LIVE_REPO"),
+    p = github(env("LIVE_TOKEN"));
+  const head = await p
+    .head(repo, "protected-check")
+    .catch((error: unknown) => {
+      if (
+        error instanceof ProviderError &&
+        (error.status === 404 || error.status === 422)
+      )
+        return null;
+      throw error;
+    });
+  if (!head)
+    throw Error(
+      "Branch protected-check is missing. Create it with a ruleset that requires pull requests.",
+    );
+  await expect(
+    p.commit(
+      repo,
+      "protected-check",
+      set(head, "Push to a protected branch", [
+        file("ci-push/protected.txt", "refused"),
+      ]),
+    ),
+  ).rejects.toBeInstanceOf(BranchProtected);
+  expect(await p.head(repo, "protected-check")).toBe(head);
 });

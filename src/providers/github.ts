@@ -2,6 +2,7 @@ import { collaboration } from "./requests";
 import type { ChangeSet, FileChange } from "../core/types";
 import { request, paged, ProviderError, validateRepo } from "./http";
 import {
+  BranchProtected,
   HeadMoved,
   indexTree,
   pageOf,
@@ -260,6 +261,13 @@ export function github(token: string): GitProvider {
           )
         )
           throw new HeadMoved();
+        if (
+          e instanceof ProviderError &&
+          /protected branch|rule violation|through a pull request|required status check|not authorized to push/i.test(
+            e.message,
+          )
+        )
+          throw new BranchProtected();
         throw e;
       }
     },

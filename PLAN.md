@@ -12,6 +12,13 @@ The checklist below is the original acceptance plan, not a current list of missi
 - Local evidence: Vitest covers provider fixtures, staging, conflict and history safety. Chromium demo exercised the export at desktop and 390px, including theme, file navigation, editing, restore after reload, proposing and squashing. Vercel CLI produced static output with local Next.js project settings, no hosted account settings or deployment.
 - Still required for release sign-off: register and exercise GitLab OAuth, run the disposable authenticated GitHub and GitLab acceptance matrix below (including limits, protection rules and partial failures), check the target Vercel dashboard and verify the published URL. Optional GitHub App, offline shell and additional providers are not included.
 
+## Reliability and speed update
+
+- CI checks and the live GitHub test are in place (see README).
+- History uses listed parents and caches inventories. Request counts are covered by unit tests.
+- Protected GitHub branches lead to a proposal. The refusal is covered by unit and live tests. In a local Chromium run the refusal was real and the proposal writes were simulated.
+- Not run: GitLab against the real service, opening a real pull request through this flow, the hosted deployment.
+
 ## Original checklist
 
 Source of truth: `gitpush.txt` sections 1–13. Baseline: linked repository README (`upstream.md`). A local interaction is not proof of a provider workflow. All integration work belongs in the original Next.js 16 / React 19 strict TypeScript project, preserving client-only export, its design, existing workers and provider interfaces. No source comments or additional runtime services.
